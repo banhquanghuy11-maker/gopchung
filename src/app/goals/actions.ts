@@ -28,6 +28,8 @@ import { buildDefaultMilestones } from "@/lib/calendarReminder";
 import { getDreamByCategory, resolveGoalCover } from "@/lib/dreams";
 import { toISODateLocal } from "@/lib/finance/goalHelpers";
 import { formatVND } from "@/lib/format";
+import { sanitizeInternalLink } from "@/lib/pushSecurity";
+import { sendPushToUsers } from "@/lib/webPush";
 import {
   extractFieldErrors,
   mapDatabaseError,
@@ -84,18 +86,37 @@ async function sendGoalNotificationBestEffort(
   if (uniqueIds.length === 0) {
     return;
   }
-  try {
-    await supabase.rpc("send_goal_notification", {
-      p_goal_id: params.goalId,
-      p_recipient_ids: uniqueIds,
-      p_type: params.type,
-      p_title: params.title,
-      p_body: params.body,
-      p_link: params.link,
-    });
-  } catch {
-    // Thông báo là tác vụ phụ trợ — không làm gián đoạn thao tác chính của người dùng.
-  }
+  const safeLink = sanitizeInternalLink(params.link, `/goals/${params.goalId}`);
+
+  // Chạy song song: (1) lưu bảng notifications + bắn Supabase Realtime, (2) gửi Web Push ra màn hình điện thoại.
+  await Promise.allSettled([
+    (async () => {
+      try {
+        await supabase.rpc("send_goal_notification", {
+          p_goal_id: params.goalId,
+          p_recipient_ids: uniqueIds,
+          p_type: params.type,
+          p_title: params.title,
+          p_body: params.body,
+          p_link: safeLink,
+        });
+      } catch {
+        // Không làm gián đoạn luồng chính nếu RPC thông báo lỗi
+      }
+    })(),
+    (async () => {
+      try {
+        await sendPushToUsers(uniqueIds, {
+          title: params.title,
+          body: params.body,
+          url: safeLink,
+          tag: `conest-${params.goalId}-${params.type.toLowerCase()}`,
+        });
+      } catch {
+        // Không làm gián đoạn luồng chính nếu Web Push lỗi
+      }
+    })(),
+  ]);
 }
 
 async function getDisplayNameForUser(
@@ -796,7 +817,7 @@ export async function createLedgerEntryAction(payload: {
   await sendGoalNotificationBestEffort(supabase, {
     goalId,
     recipientIds,
-    type: "NEW_CONTRIBUTION",
+    type: "PENDING_ENTRY",
     title: `${senderName} vừa gửi khoản đóng góp`,
     body: `${formatVND(Math.abs(amount))} vào quỹ "${goalInfo?.name ?? "gia đình"}" — chờ xác nhận.`,
     link: `/goals/${goalId}`,
@@ -906,6 +927,36 @@ export async function createSpecialEntryAction(payload: {
     };
   }
 
+  // Báo cho tất cả thành viên còn lại trong quỹ khi ghi nhận Lãi tiết kiệm hoặc Giải ngân
+  const [{ data: allMembers }, { data: goalInfo }, actorName] =
+    await Promise.all([
+      supabase.from("goal_members").select("user_id").eq("goal_id", goalId),
+      supabase.from("goals").select("name").eq("id", goalId).maybeSingle(),
+      getDisplayNameForUser(supabase, user.id, "Thủ quỹ"),
+    ]);
+
+  const otherMemberIds = (allMembers ?? [])
+    .map((m) => m.user_id)
+    .filter((id) => id !== user.id);
+
+  const amountText = formatVND(Math.abs(amount));
+  const goalName = goalInfo?.name ?? "gia đình";
+
+  await sendGoalNotificationBestEffort(supabase, {
+    goalId,
+    recipientIds: otherMemberIds,
+    type: "GOAL_UPDATE",
+    title:
+      entryType === "INTEREST"
+        ? `Quỹ ${goalName} vừa có tiền lãi`
+        : `Quỹ ${goalName} vừa giải ngân`,
+    body:
+      entryType === "INTEREST"
+        ? `${actorName} đã ghi nhận +${amountText} lãi tiết kiệm${note?.trim() ? ` (${note.trim()})` : ""}.`
+        : `${actorName} đã ghi nhận -${amountText} giải ngân${note?.trim() ? ` (${note.trim()})` : ""}.`,
+    link: `/goals/${goalId}`,
+  });
+
   revalidatePath(`/goals/${goalId}`);
   revalidatePath("/dashboard");
 
@@ -980,25 +1031,62 @@ export async function reviewLedgerEntryAction(payload: {
     };
   }
 
-  if (updated.user_id && updated.user_id !== user.id) {
-    const [{ data: goalInfo }, reviewerName] = await Promise.all([
+  const [{ data: goalInfo }, reviewerName, contributorName, { data: allMembers }] =
+    await Promise.all([
       supabase.from("goals").select("name").eq("id", goalId).maybeSingle(),
       getDisplayNameForUser(supabase, user.id, "Trưởng quỹ"),
+      updated.user_id
+        ? getDisplayNameForUser(supabase, updated.user_id, "Thành viên")
+        : Promise.resolve("Thành viên"),
+      decision === "VERIFIED"
+        ? supabase.from("goal_members").select("user_id").eq("goal_id", goalId)
+        : Promise.resolve({ data: null }),
     ]);
 
-    const amountText = formatVND(Math.abs(Number(updated.amount) || 0));
+  const amountText = formatVND(Math.abs(Number(updated.amount) || 0));
+  const goalName = goalInfo?.name ?? "gia đình";
+
+  if (decision === "VERIFIED") {
+    const notifyJobs: Array<Promise<void>> = [];
+
+    if (updated.user_id && updated.user_id !== user.id) {
+      notifyJobs.push(
+        sendGoalNotificationBestEffort(supabase, {
+          goalId,
+          recipientIds: [updated.user_id],
+          type: "ENTRY_CONFIRMED",
+          title: "Khoản góp của bạn đã được xác nhận",
+          body: `${reviewerName} đã xác nhận +${amountText} trong quỹ "${goalName}".`,
+          link: `/goals/${goalId}`,
+        })
+      );
+    }
+
+    const otherMemberIds = (allMembers ?? [])
+      .map((m) => m.user_id)
+      .filter((id) => id !== user.id && id !== updated.user_id);
+
+    if (otherMemberIds.length > 0) {
+      notifyJobs.push(
+        sendGoalNotificationBestEffort(supabase, {
+          goalId,
+          recipientIds: otherMemberIds,
+          type: "GOAL_UPDATE",
+          title: `${contributorName} vừa góp +${amountText}`,
+          body: `Vào quỹ "${goalName}" — đã được ${reviewerName} xác nhận.`,
+          link: `/goals/${goalId}`,
+        })
+      );
+    }
+
+    await Promise.allSettled(notifyJobs);
+  } else if (updated.user_id && updated.user_id !== user.id) {
     await sendGoalNotificationBestEffort(supabase, {
       goalId,
       recipientIds: [updated.user_id],
-      type: decision === "VERIFIED" ? "ENTRY_VERIFIED" : "ENTRY_REJECTED",
-      title:
-        decision === "VERIFIED"
-          ? "Khoản đóng góp đã được xác nhận"
-          : "Khoản đóng góp chưa được duyệt",
-      body:
-        decision === "VERIFIED"
-          ? `${reviewerName} đã xác nhận ${amountText} trong quỹ "${goalInfo?.name ?? "gia đình"}".`
-          : `${reviewerName} đã từ chối khoản ${amountText} trong quỹ "${goalInfo?.name ?? "gia đình"}". Vui lòng kiểm tra lại.`,
+      type: "ENTRY_REJECTED",
+      title: "Khoản đóng góp chưa được duyệt",
+      body: `${reviewerName} đã từ chối khoản ${amountText} trong quỹ "${goalName}". Vui lòng kiểm tra lại.`,
       link: `/goals/${goalId}`,
     });
   }
@@ -1492,7 +1580,7 @@ export async function toggleEntryReactionAction(payload: {
     await sendGoalNotificationBestEffort(supabase, {
       goalId,
       recipientIds: [entry.user_id],
-      type: "ENTRY_REACTION",
+      type: "REACTION",
       title: `${senderName} đã ${emojiLabel}`,
       body: `Động viên khoản ${formatVND(Math.abs(Number(entry.amount) || 0))} của bạn.`,
       link: `/goals/${goalId}`,

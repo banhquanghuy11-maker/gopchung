@@ -2,8 +2,16 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { Bell, BellRing, CheckCheck, Loader2, X } from "lucide-react";
 import { markNotificationsReadAction } from "@/app/goals/actions";
+import { useGuide } from "@/components/GuideProvider";
+import { useToast } from "@/components/toast-provider";
+import {
+  getCurrentPushStatus,
+  subscribeCurrentDevicePush,
+  type PushSupportState,
+} from "@/lib/pushClient";
+import { sanitizeInternalLink } from "@/lib/pushSecurity";
 import type { NotificationRow } from "@/types/database";
 import { createClient } from "@/utils/supabase/client";
 import { cn } from "@/lib/utils";
@@ -41,11 +49,20 @@ function formatRelativeTimeVN(isoDate: string): string {
 
 export function NotificationBell({ userId }: NotificationBellProps) {
   const router = useRouter();
+  const toast = useToast();
+  const { pwa, openInstallGuide } = useGuide();
   const [open, setOpen] = React.useState(false);
   const [items, setItems] = React.useState<NotificationRow[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [markingAll, setMarkingAll] = React.useState(false);
+  const [pushStatus, setPushStatus] =
+    React.useState<PushSupportState>("default");
+  const [enablingPush, setEnablingPush] = React.useState(false);
+  const [liveToast, setLiveToast] = React.useState<NotificationRow | null>(
+    null
+  );
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const liveTimerRef = React.useRef<number | null>(null);
 
   const fetchNotifications = React.useCallback(async () => {
     if (!userId) {
@@ -77,28 +94,83 @@ export function NotificationBell({ userId }: NotificationBellProps) {
       return;
     }
     let cancelled = false;
+    const supabase = createClient();
+
     const load = async () => {
       try {
-        const supabase = createClient();
-        const { data, error } = await supabase
-          .from("notifications")
-          .select(
-            "id, user_id, goal_id, type, title, body, link, is_read, created_at"
-          )
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(20);
+        const [{ data, error }, currentPush] = await Promise.all([
+          supabase
+            .from("notifications")
+            .select(
+              "id, user_id, goal_id, type, title, body, link, is_read, created_at"
+            )
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(20),
+          getCurrentPushStatus(),
+        ]);
 
-        if (!cancelled && !error && data) {
-          setItems(data as NotificationRow[]);
+        if (!cancelled) {
+          if (!error && data) {
+            setItems(data as NotificationRow[]);
+          }
+          setPushStatus(currentPush);
         }
       } catch {
         // Bỏ qua lỗi kết nối nhẹ
       }
     };
     void load();
+
+    // Lắng nghe Supabase Realtime để nhảy chuông tức thì không cần F5
+    const channel = supabase
+      .channel(`notifications-user-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          const incoming = payload.new as NotificationRow | undefined;
+          if (!incoming || !incoming.id) {
+            return;
+          }
+          setItems((prev) => {
+            if (prev.some((row) => row.id === incoming.id)) {
+              return prev;
+            }
+            return [incoming, ...prev].slice(0, 20);
+          });
+          setLiveToast(incoming);
+          if (liveTimerRef.current) {
+            window.clearTimeout(liveTimerRef.current);
+          }
+          liveTimerRef.current = window.setTimeout(() => {
+            setLiveToast(null);
+          }, 4000);
+        }
+      )
+      .subscribe();
+
+    const handlePushSync = () => {
+      void getCurrentPushStatus().then((next) => {
+        if (!cancelled) {
+          setPushStatus(next);
+        }
+      });
+    };
+    window.addEventListener("conest-push-status-change", handlePushSync);
+
     return () => {
       cancelled = true;
+      if (liveTimerRef.current) {
+        window.clearTimeout(liveTimerRef.current);
+      }
+      window.removeEventListener("conest-push-status-change", handlePushSync);
+      void supabase.removeChannel(channel);
     };
   }, [userId]);
 
@@ -154,6 +226,7 @@ export function NotificationBell({ userId }: NotificationBellProps) {
 
   const handleClickItem = async (item: NotificationRow) => {
     setOpen(false);
+    setLiveToast(null);
     if (!item.is_read) {
       setItems((prev) =>
         prev.map((row) =>
@@ -162,7 +235,31 @@ export function NotificationBell({ userId }: NotificationBellProps) {
       );
       void markNotificationsReadAction({ notificationId: item.id });
     }
-    router.push(item.link || "/dashboard");
+    router.push(sanitizeInternalLink(item.link, "/dashboard"));
+  };
+
+  const needsIosInstallForPush =
+    pwa.ready && pwa.platform === "ios" && !pwa.isStandalone;
+  const showEnablePushStrip =
+    pushStatus !== "subscribed" &&
+    pushStatus !== "missing-key" &&
+    (needsIosInstallForPush || pushStatus === "default");
+
+  const handleQuickEnablePush = async () => {
+    if (needsIosInstallForPush) {
+      setOpen(false);
+      openInstallGuide();
+      return;
+    }
+    setEnablingPush(true);
+    const result = await subscribeCurrentDevicePush();
+    setEnablingPush(false);
+    setPushStatus(result.status);
+    if (result.ok) {
+      toast.success(result.message);
+    } else {
+      toast.error(result.message);
+    }
   };
 
   return (
@@ -218,6 +315,31 @@ export function NotificationBell({ userId }: NotificationBellProps) {
           </div>
 
           <div className="max-h-[60vh] overflow-y-auto divide-y divide-border/60">
+            {showEnablePushStrip && (
+              <div className="p-2.5 bg-emerald-50/70 dark:bg-emerald-950/40">
+                <button
+                  type="button"
+                  disabled={enablingPush}
+                  onClick={handleQuickEnablePush}
+                  className="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-200/90 dark:border-emerald-800/80 bg-white dark:bg-slate-900 px-3 py-2 text-left text-xs font-semibold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {enablingPush ? (
+                      <Loader2 className="size-3.5 animate-spin text-primary shrink-0" />
+                    ) : (
+                      <BellRing className="size-3.5 text-primary shrink-0" />
+                    )}
+                    <span className="truncate">
+                      Bật thông báo ra màn hình điện thoại
+                    </span>
+                  </span>
+                  <span className="text-[11px] font-bold text-primary shrink-0">
+                    {needsIosInstallForPush ? "Xem cách" : "Bật"}
+                  </span>
+                </button>
+              </div>
+            )}
+
             {loading && items.length === 0 ? (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
                 <Loader2 className="size-4 animate-spin text-primary" />
@@ -266,6 +388,46 @@ export function NotificationBell({ userId }: NotificationBellProps) {
                 </button>
               ))
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Banner thông báo tức thì Realtime (4 giây) */}
+      {liveToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-[72px] inset-x-3 sm:left-auto sm:right-5 sm:max-w-sm z-[90] animate-in fade-in slide-in-from-top-2 duration-200"
+        >
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl p-3.5 flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary mt-0.5">
+              <BellRing className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-sm font-bold text-foreground leading-snug">
+                {liveToast.title}
+              </p>
+              {liveToast.body && (
+                <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                  {liveToast.body}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => handleClickItem(liveToast)}
+                className="text-xs font-bold text-primary hover:underline pt-0.5"
+              >
+                Xem ngay
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label="Đóng thông báo"
+              onClick={() => setLiveToast(null)}
+              className="text-muted-foreground hover:text-foreground p-0.5"
+            >
+              <X className="size-4" />
+            </button>
           </div>
         </div>
       )}

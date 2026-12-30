@@ -41,6 +41,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PushSettingsCard } from "@/components/profile/push-settings-card";
 import { useToast } from "@/components/toast-provider";
 import { newPasswordSchema } from "@/lib/auth/schemas";
 import type { ContributionStats } from "@/lib/badges";
@@ -536,6 +537,8 @@ export function ProfileWorkspace({
 
         {/* Tab 2: Cài đặt & Bảo mật */}
         <TabsContent value="settings" className="mt-0 space-y-4">
+          <PushSettingsCard />
+
           <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg flex items-center gap-2">

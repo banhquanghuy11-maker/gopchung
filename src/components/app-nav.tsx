@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calculator, Home, LogOut, Wallet } from "lucide-react";
+import { Calculator, Home, Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
-import { Button } from "@/components/ui/button";
-import { signOutAction } from "@/app/auth/actions";
 import { UserAvatar } from "@/components/UserAvatar";
 import { NotificationBell } from "@/components/NotificationBell";
 import { PrivacyToggleButton } from "@/components/PrivacyProvider";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { HelpMenuButton } from "@/components/HelpMenuButton";
+import { SignOutButton } from "@/components/SignOutButton";
 import { cn } from "@/lib/utils";
 
 interface AppNavProps {
@@ -108,18 +107,7 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
               </span>
             </Link>
 
-            <form action={signOutAction}>
-              <Button
-                type="submit"
-                variant="outline"
-                size="sm"
-                aria-label="Đăng xuất"
-                className="h-8 sm:h-9 bg-card text-sm font-medium px-2 sm:px-3"
-              >
-                <LogOut className="size-4" />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </Button>
-            </form>
+            <SignOutButton />
           </div>
         </div>
       </header>
