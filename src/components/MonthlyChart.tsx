@@ -55,21 +55,21 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
   const gridTicks = [0, 0.5, 1];
 
   return (
-    <Card className={cn("rounded-2xl shadow-sm", className)}>
+    <Card className={cn("rounded-2xl", className)}>
       <CardHeader className="pb-2 space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <CardTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
+          <CardTitle className="text-lg sm:text-xl flex items-center gap-2">
             <TrendingUp className="size-4 text-primary" />
             Tăng trưởng 6 tháng gần nhất
           </CardTitle>
 
-          <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground">
+          <div className="flex items-center gap-3.5 text-xs font-medium text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-emerald-500" />
+              <span className="size-2.5 rounded-full bg-primary" />
               Đóng góp
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-teal-400" />
+              <span className="size-2.5 rounded-full bg-accent-gold" />
               Tiền lãi
             </span>
           </div>
@@ -78,16 +78,16 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
         {/* Thanh chi tiết tháng đang chọn (hover/chạm) */}
         <div className="min-h-[26px] flex items-center">
           {activePoint ? (
-            <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2.5 py-1 text-xs font-semibold text-emerald-950 dark:text-emerald-100 tabular-nums">
+            <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg border border-border border-l-2 border-l-accent-gold bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground tabular-nums">
               <span>
                 Tháng {activePoint.monthKey.slice(5)}/
                 {activePoint.monthKey.slice(0, 4)}:
               </span>
-              <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+              <span className="text-primary font-semibold">
                 {hideAmounts ? MASKED_AMOUNT_TEXT : formatVND(activePoint.total)}
               </span>
               {activePoint.interest > 0 && (
-                <span className="text-teal-700 dark:text-teal-300 font-medium">
+                <span className="text-[#8A6325] dark:text-accent-gold font-medium">
                   (Góp{" "}
                   {hideAmounts
                     ? MASKED_AMOUNT_TEXT
@@ -130,7 +130,7 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     y1={y}
                     x2={chartWidth - padRight}
                     y2={y}
-                    className="stroke-slate-200 dark:stroke-slate-800"
+                    className="stroke-border"
                     strokeDasharray={ratio === 0 ? undefined : "4 4"}
                     strokeWidth={1}
                   />
@@ -139,7 +139,7 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     y={y + 4}
                     textAnchor="end"
                     fontSize="11"
-                    className="fill-slate-500 dark:fill-slate-400"
+                    className="fill-muted-foreground tabular-nums"
                   >
                     {hideAmounts
                       ? ratio === 0
@@ -198,11 +198,9 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     y={padTop}
                     width={barWidth}
                     height={plotHeight}
-                    rx={8}
+                    rx={6}
                     className={cn(
-                      isSelected
-                        ? "fill-slate-200/70 dark:fill-slate-700/60"
-                        : "fill-slate-100/80 dark:fill-slate-800/60"
+                      isSelected ? "fill-muted" : "fill-muted/65"
                     )}
                   />
 
@@ -212,9 +210,11 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                       y={baseY - contribHeight}
                       width={barWidth}
                       height={contribHeight}
-                      rx={interestHeight > 0 ? 0 : 8}
-                      fill={isSelected ? "#059669" : "#10b981"}
-                      className="transition-all duration-200"
+                      rx={interestHeight > 0 ? 0 : 6}
+                      className={cn(
+                        "fill-primary transition-opacity duration-200",
+                        isSelected ? "opacity-100" : "opacity-88"
+                      )}
                     />
                   )}
 
@@ -224,9 +224,11 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                       y={baseY - totalHeight}
                       width={barWidth}
                       height={interestHeight}
-                      rx={8}
-                      fill={isSelected ? "#0d9488" : "#2dd4bf"}
-                      className="transition-all duration-200"
+                      rx={6}
+                      className={cn(
+                        "fill-accent-gold transition-opacity duration-200",
+                        isSelected ? "opacity-100" : "opacity-90"
+                      )}
                     />
                   )}
 
@@ -235,11 +237,9 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     y={chartHeight - 8}
                     textAnchor="middle"
                     fontSize="12"
-                    fontWeight={isSelected ? "700" : "600"}
+                    fontWeight={isSelected ? "600" : "500"}
                     className={cn(
-                      isSelected
-                        ? "fill-emerald-800 dark:fill-emerald-300"
-                        : "fill-slate-600 dark:fill-slate-400"
+                      isSelected ? "fill-primary" : "fill-muted-foreground"
                     )}
                   >
                     {point.label}
@@ -250,30 +250,30 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
           </svg>
         </div>
 
-        {/* Dự báo thông minh (1 dòng gọn) */}
-        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
-          <Sparkles className="size-4 text-primary shrink-0 mt-0.5" />
+        {/* Dự báo thông minh (dải biên tập mỏng) */}
+        <div className="rounded-xl border border-border border-l-2 border-l-accent-gold bg-muted/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+          <Sparkles className="size-4 text-accent-gold shrink-0 mt-0.5" />
           {monthsToTarget === 0 ? (
-            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+            <span className="font-semibold text-primary">
               Dự báo thông minh: quỹ đã hoàn thành 100% mục tiêu. Chúc mừng cả
               nhà!
             </span>
           ) : monthsToTarget !== null && projectedMonthLabel ? (
-            <span className="text-slate-700 dark:text-slate-300">
-              <strong className="text-slate-900 dark:text-slate-100">
+            <span className="text-muted-foreground">
+              <strong className="text-foreground font-semibold">
                 Dự báo thông minh:
               </strong>{" "}
               với nhịp góp trung bình{" "}
-              <strong className="text-primary tabular-nums">
+              <strong className="text-primary font-semibold tabular-nums">
                 {hideAmounts
                   ? MASKED_AMOUNT_TEXT
                   : `${formatVND(avgMonthlyPace)}/tháng`}
               </strong>{" "}
               (3 tháng gần nhất), cả nhà dự kiến về đích vào{" "}
-              <strong className="text-slate-900 dark:text-slate-100">
+              <strong className="text-foreground font-semibold">
                 {projectedMonthLabel}
               </strong>{" "}
-              <span className="text-muted-foreground">
+              <span>
                 (~{formatSimpleDuration(monthsToTarget)})
               </span>
               .

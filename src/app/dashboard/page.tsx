@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { AppNav } from "@/components/app-nav";
+import { AnimatedMoney } from "@/components/AnimatedMoney";
+import { Money } from "@/components/PrivacyProvider";
 import { CreateGoalDialog } from "@/components/dashboard/create-goal-dialog";
 import { JoinGoalDialog } from "@/components/dashboard/join-goal-dialog";
 import {
@@ -11,6 +13,7 @@ import {
 } from "@/components/dashboard/dashboard-goal-grid";
 import { SavingsInsight } from "@/components/SavingsInsight";
 import {
+  computeProgressPercent,
   computeVerifiedBalance,
   resolveEntryType,
   toMonthYear,
@@ -31,31 +34,31 @@ export const metadata: Metadata = {
 
 function DashboardSkeleton() {
   return (
-    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
-      <div className="h-16 border-b border-border bg-white/80 dark:bg-slate-900/80" />
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 space-y-6 animate-pulse">
-        <div className="space-y-3">
-          <div className="h-8 w-48 rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-4 w-80 max-w-full rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl pt-1">
-            <div className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
-            <div className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
+    <div className="min-h-dvh flex flex-col bg-background">
+      <div className="h-14 sm:h-16 border-b border-border bg-background/85" />
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-7 space-y-6 animate-pulse">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-8 w-48 rounded-xl bg-muted" />
+            <div className="h-4 w-72 max-w-full rounded-lg bg-muted/70" />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:gap-2.5">
+            <div className="h-11 sm:w-36 rounded-xl bg-muted" />
+            <div className="h-11 sm:w-40 rounded-xl bg-muted" />
           </div>
         </div>
-        <div className="h-10 w-72 rounded-xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-44 sm:h-48 rounded-2xl bg-muted" />
+        <div className="h-12 rounded-xl bg-muted/70" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {[0, 1].map((idx) => (
             <div
               key={idx}
-              className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+              className="overflow-hidden rounded-2xl border border-border bg-card"
             >
-              <div className="aspect-[16/9] bg-slate-200 dark:bg-slate-800" />
-              <div className="p-4 flex items-center justify-between">
-                <div className="space-y-2">
-                  <div className="h-5 w-36 rounded-lg bg-slate-200 dark:bg-slate-800" />
-                  <div className="h-3 w-28 rounded-md bg-slate-200/80 dark:bg-slate-800/70" />
-                </div>
-                <div className="h-5 w-16 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="aspect-[16/9] bg-muted" />
+              <div className="p-4 space-y-3">
+                <div className="h-5 w-44 rounded-lg bg-muted" />
+                <div className="h-1 w-full rounded-full bg-muted" />
               </div>
             </div>
           ))}
@@ -194,6 +197,24 @@ async function DashboardContent() {
   }
 
   const activeGoals = goals.filter((g) => g.status !== "ARCHIVED");
+  const totalActiveBalance = activeGoals.reduce(
+    (sum, goal) => sum + Math.max(0, verifiedByGoal.get(goal.id) ?? 0),
+    0
+  );
+  const totalActiveTarget = activeGoals.reduce(
+    (sum, goal) => sum + Math.max(0, Number(goal.target_amount) || 0),
+    0
+  );
+  const overallPercent = computeProgressPercent(
+    totalActiveBalance,
+    totalActiveTarget
+  );
+  const clampedOverallPercent = Math.min(100, Math.max(0, overallPercent));
+  const totalActivePending = activeGoals.reduce(
+    (sum, goal) => sum + (pendingCountByGoal.get(goal.id) ?? 0),
+    0
+  );
+
   const reminderGoal = activeGoals.find(
     (g) => !contributedThisMonthGoals.has(g.id)
   );
@@ -210,24 +231,98 @@ async function DashboardContent() {
   }));
 
   return (
-    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-background">
       <AppNav userId={user.id} displayName={displayName} avatarUrl={avatarUrl} />
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10 space-y-6">
-        <section className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Chào {displayName}
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
-              Chọn một ước mơ để xem ai đã góp bao nhiêu, hoặc tạo quỹ mới cho
-              cả nhà.
-            </p>
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 sm:py-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12 space-y-6 sm:space-y-8">
+        <section className="space-y-5">
+          {/* Lời chào tối giản + Hành động nhanh */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-1">
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-foreground">
+                Chào {displayName}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Sổ tích lũy chung của gia đình bạn.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
+              <CreateGoalDialog fullWidth />
+              <JoinGoalDialog fullWidth />
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 max-w-xl">
-            <CreateGoalDialog fullWidth />
-            <JoinGoalDialog fullWidth />
+          {/* Thẻ Tài sản chung (Hero Balance Card) kiểu sổ gia sản */}
+          <div className="relative overflow-hidden rounded-2xl border border-[#B88A44]/35 dark:border-[#D4A962]/25 bg-[#134E3A] dark:bg-[#16362B] text-[#FAF8F4] p-5 sm:p-8">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,169,98,0.2),transparent_58%)]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#D4A962]/65 to-transparent"
+            />
+
+            <div className="relative space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FAF8F4]/80">
+                  <span
+                    aria-hidden="true"
+                    className="h-px w-4 bg-[#D4A962]"
+                  />
+                  Tổng tích lũy cả nhà
+                </p>
+
+                <div className="flex items-center gap-2.5 text-xs text-[#FAF8F4]/75 tabular-nums">
+                  <span>{activeGoals.length} quỹ đang góp</span>
+                  {totalActivePending > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-[#D4A962] font-medium">
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 rounded-full bg-[#D4A962]"
+                      />
+                      {totalActivePending} chờ duyệt
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="font-display text-3xl sm:text-5xl font-semibold tracking-[-0.02em] text-[#FAF8F4] tabular-nums leading-none">
+                  <AnimatedMoney amount={totalActiveBalance} />
+                </p>
+              </div>
+
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-baseline justify-between gap-3 text-xs sm:text-sm tabular-nums">
+                  <p className="text-[#FAF8F4]/75 truncate">
+                    {totalActiveTarget > 0 ? (
+                      <>
+                        Mục tiêu chung{" "}
+                        <span className="font-medium text-[#FAF8F4]">
+                          <Money amount={totalActiveTarget} />
+                        </span>
+                      </>
+                    ) : (
+                      "Tạo quỹ đầu tiên để cùng gia đình bắt đầu tích lũy"
+                    )}
+                  </p>
+                  {totalActiveTarget > 0 && (
+                    <span className="font-semibold text-[#D4A962] shrink-0">
+                      {overallPercent.toLocaleString("vi-VN")}%
+                    </span>
+                  )}
+                </div>
+
+                <div className="h-[3px] w-full rounded-full bg-[#FAF8F4]/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#D4A962] transition-all duration-500"
+                    style={{ width: `${clampedOverallPercent}%` }}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <SavingsInsight

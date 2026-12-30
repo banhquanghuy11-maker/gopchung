@@ -115,8 +115,8 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
             size="lg"
             className={
               fullWidth
-                ? "w-full h-12 px-3 sm:px-5 text-sm sm:text-base font-bold rounded-xl shadow-sm shadow-primary/25"
-                : "h-12 px-5 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+                ? "w-full sm:w-auto h-11 px-4 text-sm font-semibold rounded-xl"
+                : "h-11 px-4 text-sm font-semibold rounded-xl"
             }
           />
         }

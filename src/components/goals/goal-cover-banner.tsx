@@ -43,7 +43,7 @@ export function GoalCoverBanner({
       )}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
+        className="absolute inset-0 bg-gradient-to-t from-[#111110]/85 via-[#111110]/28 to-transparent"
       />
       {children}
     </div>

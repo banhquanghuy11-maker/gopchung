@@ -35,17 +35,20 @@ export const metadata: Metadata = {
 function GoalDetailSkeleton() {
   return (
     <div className="min-h-dvh flex flex-col bg-background">
-      <div className="h-16 border-b border-border bg-card/80" />
+      <div className="h-14 sm:h-16 border-b border-border bg-background/85" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
         <div className="h-4 w-36 rounded-lg bg-muted" />
-        <div className="h-10 rounded-xl bg-muted/70" />
-        <div className="overflow-hidden rounded-3xl border border-border bg-card">
-          <div className="h-52 sm:h-64 bg-muted" />
-          <div className="p-5 space-y-3">
-            <div className="h-5 w-72 max-w-full rounded-lg bg-muted" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="h-12 rounded-xl bg-muted" />
-              <div className="h-12 rounded-xl bg-muted" />
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <div className="h-48 sm:h-64 bg-muted" />
+          <div className="p-5 space-y-4">
+            <div className="flex items-end justify-between gap-4">
+              <div className="h-9 w-52 max-w-full rounded-lg bg-muted" />
+              <div className="h-6 w-20 rounded-lg bg-muted" />
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-muted" />
+            <div className="flex gap-2.5">
+              <div className="h-12 flex-1 rounded-xl bg-muted" />
+              <div className="h-12 w-28 rounded-xl bg-muted" />
             </div>
           </div>
         </div>
@@ -270,8 +273,8 @@ async function GoalDetailContent({
         avatarUrl={memberAvatars[user.id] ?? null}
       />
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10 space-y-4">
-        <div className="space-y-2.5">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12 space-y-5">
+        <div className="space-y-3">
           <Link
             href="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
@@ -279,7 +282,7 @@ async function GoalDetailContent({
             <ArrowLeft className="size-4" />
             Về danh sách quỹ
           </Link>
-          <p className="text-xs sm:text-sm font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 rounded-xl px-3.5 py-2 leading-relaxed">
+          <p className="border-l-2 border-l-accent-gold pl-3 py-0.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
             CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
             khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.
           </p>

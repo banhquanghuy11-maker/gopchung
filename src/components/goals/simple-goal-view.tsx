@@ -1222,40 +1222,35 @@ export function SimpleGoalView({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* BANNER ẢNH BÌA ĐẦU TRANG */}
-      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
+    <div className="space-y-6 sm:space-y-7">
+      {/* BANNER ẢNH BÌA BIÊN TẬP + SỐ DƯ TRUNG TÂM */}
+      <section className="overflow-hidden rounded-2xl border border-border bg-card">
         <GoalCoverBanner
           coverImage={goal.cover_image}
           category={goal.category}
           alt={goal.name}
-          className="h-52 sm:h-64"
+          className="h-48 sm:h-64"
         >
-          {/* Huy hiệu góc trên trái & nút Cài đặt góc trên phải */}
-          <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge className="bg-white/92 text-slate-900 border-0 backdrop-blur-xs text-xs font-semibold shadow-xs">
-                {dream.shortLabel}
-              </Badge>
-              <Badge
-                variant={currentUserRole === "OWNER" ? "default" : "secondary"}
-                className="text-xs font-semibold shadow-xs"
-              >
-                {ROLE_LABELS[currentUserRole]}
-              </Badge>
+          {/* Nhãn gọn góc trên trái & nút Cài đặt góc trên phải */}
+          <div className="absolute top-3.5 left-4 right-4 sm:left-6 sm:right-6 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-[#111110]/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#FAF8F4]/95 backdrop-blur-xs">
+              {dream.shortLabel}
+              <span aria-hidden="true" className="opacity-50">·</span>
+              {ROLE_LABELS[currentUserRole]}
               {isArchived && (
-                <Badge className="bg-slate-900/85 text-white border-0 text-xs font-semibold">
+                <>
+                  <span aria-hidden="true" className="opacity-50">·</span>
                   Đã lưu trữ
-                </Badge>
+                </>
               )}
-            </div>
+            </span>
 
             <Button
               type="button"
               size="sm"
               variant="secondary"
               onClick={openSettingsDialog}
-              className="hidden sm:inline-flex h-9 rounded-full bg-white/92 hover:bg-white text-slate-900 font-semibold shadow-sm px-3"
+              className="hidden sm:inline-flex h-9 rounded-xl border border-white/15 bg-[#111110]/55 hover:bg-[#111110]/75 text-[#FAF8F4] font-medium backdrop-blur-xs px-3"
               aria-label="Cài đặt quỹ"
             >
               <Settings className="size-4" />
@@ -1263,113 +1258,129 @@ export function SimpleGoalView({
             </Button>
           </div>
 
-          {/* Tên quỹ & thanh tiến độ nổi bật ở đáy ảnh */}
-          <div className="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 space-y-2.5 text-white">
-            <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow-sm leading-tight">
-                {goal.name}
-              </h1>
-              {goal.description && (
-                <p className="text-xs sm:text-sm text-white/90 line-clamp-1 drop-shadow-xs">
-                  {goal.description}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between gap-2 tabular-nums">
-                <span className="text-lg sm:text-xl font-bold drop-shadow-sm">
-                  <AnimatedMoney amount={verifiedBalance} />{" "}
-                  <span className="text-xs sm:text-sm font-medium text-white/85">
-                    / <Money amount={targetAmount} />
-                  </span>
-                </span>
-                <span className="text-sm sm:text-base font-bold drop-shadow-sm">
-                  {progressPercent.toLocaleString("vi-VN")}%
-                </span>
-              </div>
-              <div className="h-3 w-full rounded-full bg-white/30 backdrop-blur-xs overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-emerald-400 transition-all duration-500"
-                  style={{ width: `${clampedPercent}%` }}
-                />
-              </div>
-            </div>
+          {/* Tên quỹ biên tập ở đáy ảnh */}
+          <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-6 sm:right-6 space-y-1">
+            <h1 className="font-display text-2xl sm:text-4xl font-semibold tracking-[-0.02em] text-[#FAF8F4] leading-tight">
+              {goal.name}
+            </h1>
+            {goal.description && (
+              <p className="text-xs sm:text-sm text-[#FAF8F4]/80 line-clamp-1">
+                {goal.description}
+              </p>
+            )}
           </div>
         </GoalCoverBanner>
 
-        {/* Thanh chỉ số phụ (Lãi / Giải ngân), ước tính thời gian & hành động */}
-        <CardContent className="p-4 sm:p-5 space-y-4">
-          {(financials.totalInterest > 0 || financials.totalExpense > 0) && (
-            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold tabular-nums">
-              {financials.totalInterest > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/80 px-3 py-1 text-teal-800 dark:text-teal-200">
-                  <Money amount={financials.totalInterest} prefix="+ " suffix=" tiền lãi" />
-                </span>
-              )}
-              {financials.totalExpense > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 dark:bg-orange-950/60 border border-orange-200/80 dark:border-orange-800/80 px-3 py-1 text-orange-800 dark:text-orange-200">
-                  <Money amount={financials.totalExpense} prefix="- " suffix=" đã giải ngân" />
-                </span>
-              )}
-            </div>
-          )}
+        {/* Khối số dư trung tâm, thanh tiến độ điểm mốc vàng đồng & hàng nút thao tác */}
+        <div className="p-4 sm:p-6 space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 tabular-nums">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground mb-1">
+                  Số dư quỹ hiện tại
+                </p>
+                <p className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground leading-none">
+                  <AnimatedMoney amount={verifiedBalance} />
+                </p>
+              </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <CalendarClock className="size-4 text-primary shrink-0" />
-              {monthsRemaining === 0 ? (
-                <span className="font-bold text-primary">
-                  Chúc mừng cả nhà đã đạt đủ mục tiêu!
-                </span>
-              ) : monthsRemaining !== null ? (
-                <span className="text-foreground">
-                  Dự kiến còn khoảng{" "}
-                  <strong className="text-primary">
-                    {formatSimpleDuration(monthsRemaining)}
-                  </strong>{" "}
-                  <span className="text-muted-foreground tabular-nums">
-                    (cả nhà góp <Money amount={totalMonthlyTarget} suffix="/tháng" />)
-                  </span>
-                </span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Nhập mức góp dự kiến mỗi tháng bên dưới để ước tính ngày hoàn
-                  thành.
-                </span>
-              )}
+              <div className="text-right shrink-0">
+                <p className="font-display text-xl sm:text-2xl font-semibold text-primary leading-none">
+                  {progressPercent.toLocaleString("vi-VN")}%
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Mục tiêu <Money amount={targetAmount} />
+                </p>
+              </div>
             </div>
 
-            <div className="hidden sm:flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSummaryOpen(true)}
-                className="h-8 rounded-full bg-card text-xs font-semibold shrink-0"
-              >
-                <ImageIcon className="size-3.5 text-primary" />
-                Tạo ảnh báo cáo tháng
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setReminderDay(
-                    Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
+            {/* Thanh tiến độ mảnh màu --primary kèm chấm mốc vàng đồng */}
+            <div className="relative py-1">
+              <div className="h-[4px] w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  style={{ width: `${clampedPercent}%` }}
+                />
+              </div>
+              {targetAmount > 0 &&
+                sortedMilestones.map((m) => {
+                  const pos = Math.min(
+                    98,
+                    Math.max(2, (Number(m.target_amount) / targetAmount) * 100)
                   );
-                  setReminderOpen(true);
-                }}
-                className="h-8 rounded-full bg-card text-xs font-semibold shrink-0"
-              >
-                <CalendarPlus className="size-3.5 text-primary" />
-                Nhắc lịch hằng tháng
-              </Button>
+                  const reached = verifiedBalance >= Number(m.target_amount);
+                  return (
+                    <span
+                      key={m.id}
+                      title={m.title}
+                      aria-hidden="true"
+                      style={{ left: `${pos}%` }}
+                      className={cn(
+                        "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 size-2 rounded-full ring-2 ring-card transition-colors",
+                        reached ? "bg-accent-gold" : "bg-accent-gold/50"
+                      )}
+                    />
+                  );
+                })}
             </div>
+
+            {(financials.totalInterest > 0 || financials.totalExpense > 0) && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium tabular-nums">
+                {financials.totalInterest > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-[#8A6325] dark:text-accent-gold">
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full bg-accent-gold"
+                    />
+                    <Money
+                      amount={financials.totalInterest}
+                      prefix="+"
+                      suffix=" tiền lãi"
+                    />
+                  </span>
+                )}
+                {financials.totalExpense > 0 && (
+                  <span className="inline-flex items-center gap-1.5 text-destructive">
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full bg-destructive"
+                    />
+                    <Money
+                      amount={financials.totalExpense}
+                      prefix="-"
+                      suffix=" đã giải ngân"
+                    />
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Mobile: 1 nút chính + nút ••• mở Bottom Sheet */}
+          <div className="flex items-start gap-2 text-xs sm:text-sm text-muted-foreground">
+            <CalendarClock className="size-4 text-accent-gold shrink-0 mt-0.5" />
+            {monthsRemaining === 0 ? (
+              <span className="font-semibold text-primary">
+                Chúc mừng cả nhà đã đạt đủ mục tiêu!
+              </span>
+            ) : monthsRemaining !== null ? (
+              <span>
+                Dự kiến còn khoảng{" "}
+                <strong className="font-semibold text-foreground">
+                  {formatSimpleDuration(monthsRemaining)}
+                </strong>{" "}
+                <span className="tabular-nums">
+                  (cả nhà góp <Money amount={totalMonthlyTarget} suffix="/tháng" />)
+                </span>
+              </span>
+            ) : (
+              <span>
+                Nhập mức góp dự kiến mỗi tháng ở mục Thành viên để ước tính ngày
+                hoàn thành.
+              </span>
+            )}
+          </div>
+
+          {/* Mobile: 1 nút chính Góp quỹ / VietQR + nút Tiện ích ••• mở Bottom Sheet */}
           <div className="flex sm:hidden items-center gap-2.5">
             {canRecord ? (
               <Button
@@ -1381,68 +1392,96 @@ export function SimpleGoalView({
                   setQrError(false);
                   setContributeOpen(true);
                 }}
-                className="flex-1 h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+                className="flex-1 h-12 px-4 text-sm font-semibold rounded-xl"
               >
-                <Plus className="size-5" />
-                Ghi nhận đóng góp
+                <Plus className="size-4" />
+                Góp quỹ / VietQR
               </Button>
             ) : (
               <Button
                 type="button"
                 size="lg"
                 onClick={() => setInviteOpen(true)}
-                className="flex-1 h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+                className="flex-1 h-12 px-4 text-sm font-semibold rounded-xl"
               >
-                <UserPlus className="size-5" />
+                <UserPlus className="size-4" />
                 Mời người nhà
               </Button>
             )}
             <Button
               type="button"
               variant="outline"
-              size="icon-lg"
-              aria-label="Thao tác khác của quỹ"
+              size="lg"
+              aria-label="Tiện ích khác của quỹ"
               onClick={() => setMoreSheetOpen(true)}
-              className="size-12 shrink-0 rounded-xl bg-card"
+              className="h-12 shrink-0 rounded-xl border-border bg-card px-3.5 text-sm font-medium text-foreground"
             >
-              <MoreHorizontal className="size-5" />
+              <span>Tiện ích</span>
+              <MoreHorizontal className="size-4 text-muted-foreground" />
             </Button>
           </div>
 
-          {/* Desktop: 2 nút chính cạnh nhau */}
-          <div className="hidden sm:grid sm:grid-cols-2 gap-3">
-            {canRecord && (
+          {/* Desktop: Hàng nút thao tác thoáng gọn */}
+          <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border/70">
+            <div className="flex items-center gap-2.5">
+              {canRecord && (
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={() => {
+                    setRecordMode("CONTRIBUTION");
+                    setContributeError(null);
+                    setQrError(false);
+                    setContributeOpen(true);
+                  }}
+                  className="h-11 px-5 text-sm font-semibold rounded-xl"
+                >
+                  <Plus className="size-4" />
+                  Góp quỹ / VietQR
+                </Button>
+              )}
               <Button
                 type="button"
                 size="lg"
-                onClick={() => {
-                  setRecordMode("CONTRIBUTION");
-                  setContributeError(null);
-                  setQrError(false);
-                  setContributeOpen(true);
-                }}
-                className="h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+                variant="outline"
+                onClick={() => setInviteOpen(true)}
+                className="h-11 px-4 text-sm font-medium rounded-xl border-border bg-card"
               >
-                <Plus className="size-5" />
-                Ghi nhận đóng góp
+                <UserPlus className="size-4" />
+                Mời người nhà
               </Button>
-            )}
-            <Button
-              type="button"
-              size="lg"
-              variant="outline"
-              onClick={() => setInviteOpen(true)}
-              className={cn(
-                "h-12 text-base font-bold rounded-xl bg-card",
-                !canRecord && "sm:col-span-2"
-              )}
-            >
-              <UserPlus className="size-5" />
-              Mời người nhà
-            </Button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSummaryOpen(true)}
+                className="h-9 rounded-xl border-border bg-card text-xs font-medium px-3"
+              >
+                <ImageIcon className="size-3.5 text-primary" />
+                Ảnh báo cáo tháng
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setReminderDay(
+                    Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
+                  );
+                  setReminderOpen(true);
+                }}
+                className="h-9 rounded-xl border-border bg-card text-xs font-medium px-3"
+              >
+                <CalendarPlus className="size-3.5 text-accent-gold" />
+                Nhắc lịch
+              </Button>
+            </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {banner && (
         <div
@@ -1472,11 +1511,11 @@ export function SimpleGoalView({
         </div>
       )}
 
-      {/* Mobile: 3 tab chuyển gọn (Tổng quan / Lịch sử / Thành viên) */}
+      {/* Mobile: 3 tab chuyển mục kiểu gạch chân biên tập mảnh */}
       <div
         role="tablist"
         aria-label="Chuyển mục trong quỹ"
-        className="md:hidden grid grid-cols-3 gap-1 rounded-2xl border border-border/80 bg-muted/70 p-1"
+        className="md:hidden grid grid-cols-3 border-b border-border"
       >
         {(
           [
@@ -1494,18 +1533,27 @@ export function SimpleGoalView({
               aria-selected={active}
               onClick={() => setMobileTab(tab.id)}
               className={cn(
-                "min-h-[42px] rounded-xl px-2 py-2 text-xs font-bold transition-all flex items-center justify-center gap-1.5",
+                "relative min-h-[44px] px-2 py-2.5 text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5",
                 active
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "text-primary font-semibold"
+                  : "text-muted-foreground font-medium hover:text-foreground"
               )}
             >
               <span className="truncate">{tab.label}</span>
               {"badge" in tab && tab.badge > 0 && (
-                <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-amber-950 tabular-nums">
+                <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-md border border-accent-gold/55 bg-accent-gold/15 px-1 text-[10px] font-semibold text-[#8A6325] dark:text-accent-gold tabular-nums">
                   {tab.badge}
                 </span>
               )}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute inset-x-3 -bottom-px h-[2px] rounded-full transition-all duration-200",
+                  active
+                    ? "bg-accent-gold opacity-100 scale-x-100"
+                    : "bg-transparent opacity-0 scale-x-50"
+                )}
+              />
             </button>
           );
         })}
@@ -1531,14 +1579,14 @@ export function SimpleGoalView({
       />
 
       {/* THẺ GỌN: TÀI KHOẢN GIỮ QUỸ GIA ĐÌNH */}
-      <Card className="rounded-2xl shadow-sm">
+      <Card className="rounded-2xl">
         <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-primary">
               <Landmark className="size-5" />
             </span>
             <div className="min-w-0 space-y-1">
-              <p className="text-sm font-bold text-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 Tài khoản giữ quỹ gia đình
               </p>
               {hasBankAccount ? (
@@ -1570,7 +1618,7 @@ export function SimpleGoalView({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyAccountNo}
-                className="h-9 rounded-xl bg-card text-xs sm:text-sm font-semibold"
+                className="h-9 rounded-xl bg-card text-xs sm:text-sm font-medium"
               >
                 <Copy className="size-3.5" />
                 Copy STK
@@ -1582,7 +1630,7 @@ export function SimpleGoalView({
                 variant={hasBankAccount ? "secondary" : "default"}
                 size="sm"
                 onClick={openBankDialog}
-                className="h-9 rounded-xl text-xs sm:text-sm font-semibold"
+                className="h-9 rounded-xl text-xs sm:text-sm font-medium"
               >
                 <QrCode className="size-3.5" />
                 Cập nhật tài khoản nhận quỹ
@@ -1593,10 +1641,10 @@ export function SimpleGoalView({
       </Card>
 
       {/* CỘT MỐC HÀNH TRÌNH */}
-      <Card className="rounded-2xl shadow-sm">
+      <Card className="rounded-2xl">
         <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <CardTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
-            <Flag className="size-4 text-primary" />
+          <CardTitle className="text-lg sm:text-xl flex items-center gap-2">
+            <Flag className="size-4 text-accent-gold" />
             Cột mốc hành trình
           </CardTitle>
 
@@ -1609,12 +1657,12 @@ export function SimpleGoalView({
                   variant="secondary"
                   disabled={seedingMilestones}
                   onClick={handleSeedMilestones}
-                  className="h-8 rounded-xl text-xs font-semibold"
+                  className="h-8 rounded-xl text-xs font-medium"
                 >
                   {seedingMilestones ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="size-3.5" />
+                    <Sparkles className="size-3.5 text-accent-gold" />
                   )}
                   Tạo nhanh 4 mốc mẫu
                 </Button>
@@ -1624,7 +1672,7 @@ export function SimpleGoalView({
                 size="sm"
                 variant="outline"
                 onClick={openAddMilestone}
-                className="h-8 rounded-xl bg-card text-xs font-semibold"
+                className="h-8 rounded-xl bg-card text-xs font-medium"
               >
                 <Plus className="size-3.5" />
                 Thêm cột mốc
@@ -1652,29 +1700,29 @@ export function SimpleGoalView({
                   <div
                     key={m.id}
                     className={cn(
-                      "rounded-xl border p-3.5 space-y-2 transition-colors relative",
+                      "rounded-xl border p-3.5 space-y-2.5 transition-colors relative",
                       reached
-                        ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800/80 dark:bg-emerald-950/45"
+                        ? "border-accent-gold/55 bg-accent-gold/[0.06]"
                         : isNext
-                          ? "border-primary/50 bg-white dark:bg-slate-900 ring-1 ring-primary/20 shadow-xs"
-                          : "border-border bg-slate-50/70 dark:bg-slate-800/50"
+                          ? "border-primary/45 bg-card"
+                          : "border-border bg-muted/35"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className={cn(
-                            "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                            "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
                             reached
-                              ? "bg-emerald-600 text-white"
+                              ? "bg-accent-gold text-[#111110]"
                               : isNext
-                                ? "bg-primary/15 text-primary ring-2 ring-primary/30"
-                                : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                                ? "border border-primary/40 bg-primary/10 text-primary"
+                                : "border border-border bg-card text-muted-foreground"
                           )}
                         >
-                          {reached ? <Check className="size-3.5" /> : idx + 1}
+                          {reached ? <Check className="size-3.5 stroke-[2.5]" /> : idx + 1}
                         </span>
-                        <p className="text-sm font-bold text-foreground truncate">
+                        <p className="text-sm font-semibold text-foreground truncate">
                           {m.title}
                         </p>
                       </div>
@@ -1685,7 +1733,7 @@ export function SimpleGoalView({
                             type="button"
                             onClick={() => openEditMilestone(m)}
                             aria-label={`Sửa cột mốc ${m.title}`}
-                            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-white/70 dark:hover:bg-slate-700/70"
+                            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
                           >
                             <Pencil className="size-3.5" />
                           </button>
@@ -1694,7 +1742,7 @@ export function SimpleGoalView({
                             disabled={deletingMilestoneId === m.id}
                             onClick={() => handleDeleteMilestone(m.id)}
                             aria-label={`Xóa cột mốc ${m.title}`}
-                            className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-white/70 dark:hover:bg-slate-700/70 disabled:opacity-50"
+                            className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-muted disabled:opacity-50"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -1703,15 +1751,15 @@ export function SimpleGoalView({
                     </div>
 
                     <div className="space-y-0.5 tabular-nums">
-                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <p className="font-display text-base font-semibold text-foreground">
                         <Money amount={target} />
                       </p>
                       {reached ? (
-                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#8A6325] dark:text-accent-gold">
                           Đã đạt cột mốc
                         </p>
                       ) : isNext ? (
-                        <p className="text-xs font-semibold text-primary">
+                        <p className="text-xs font-medium text-primary">
                           Còn thiếu <Money amount={remaining} />
                         </p>
                       ) : (
@@ -1740,7 +1788,7 @@ export function SimpleGoalView({
         )}
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
-          <h2 className="text-lg sm:text-xl font-bold text-foreground">
+          <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-[-0.015em] text-foreground">
             Từng người trong nhà ({members.length})
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground">
@@ -1764,7 +1812,7 @@ export function SimpleGoalView({
             return (
               <Card
                 key={member.userId}
-                className="rounded-2xl shadow-sm flex flex-col justify-between"
+                className="rounded-2xl flex flex-col justify-between"
               >
                 <CardContent className="p-4 sm:p-5 space-y-4">
                   <button
@@ -1779,44 +1827,43 @@ export function SimpleGoalView({
                         avatarUrl={member.avatarUrl}
                         size="lg"
                       />
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="font-bold text-base text-foreground group-hover:text-primary transition-colors truncate">
+                      <div className="min-w-0 space-y-1">
+                        <p className="font-semibold text-base text-foreground group-hover:text-primary transition-colors truncate">
                           {member.fullName}
                           {isMe ? " (Bạn)" : ""}
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {member.nickname && (
-                            <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800 text-[10px] h-5 font-semibold">
+                            <Badge variant="gold">
                               {member.nickname}
                             </Badge>
                           )}
                           <Badge
                             variant={
-                              member.role === "OWNER" ? "default" : "secondary"
+                              member.role === "OWNER" ? "primary" : "default"
                             }
-                            className="text-[11px] font-semibold"
                           >
                             {ROLE_LABELS[member.role]}
                           </Badge>
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className="size-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
                   </button>
 
                   <div className="space-y-1.5 tabular-nums">
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                       Tổng tiền đã góp
                     </p>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xl font-bold text-primary">
+                      <span className="font-display text-xl font-semibold text-primary">
                         <Money amount={member.verifiedTotal} />
                       </span>
-                      <span className="text-xs font-bold text-foreground">
+                      <span className="text-xs font-semibold text-muted-foreground">
                         {share}%
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden">
+                    <div className="h-[3px] w-full rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full rounded-full bg-primary transition-all duration-300"
                         style={{
@@ -1826,12 +1873,12 @@ export function SimpleGoalView({
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-muted/40 border border-border/70 px-3 py-2.5 flex items-center justify-between gap-2">
+                  <div className="rounded-xl bg-muted/45 border border-border/80 px-3 py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[11px] text-muted-foreground">
                         Dự kiến góp mỗi tháng
                       </p>
-                      <p className="text-sm font-bold text-foreground tabular-nums">
+                      <p className="text-sm font-semibold text-foreground tabular-nums">
                         {member.monthlyTarget > 0 ? (
                           <Money amount={member.monthlyTarget} />
                         ) : (
@@ -1849,7 +1896,7 @@ export function SimpleGoalView({
                           setTargetError(null);
                           setEditTargetOpen(true);
                         }}
-                        className="h-8 text-xs font-semibold bg-card shrink-0"
+                        className="h-8 text-xs font-medium bg-card shrink-0"
                       >
                         <Pencil className="size-3.5" />
                         Sửa
@@ -1858,7 +1905,7 @@ export function SimpleGoalView({
                   </div>
 
                   {canManageMember && (
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/70">
                       <span className="text-xs text-muted-foreground">
                         Quyền hạn
                       </span>
@@ -1878,7 +1925,7 @@ export function SimpleGoalView({
                                   | "VIEWER"
                               )
                             }
-                            className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-semibold"
+                            className="h-8 rounded-lg border border-border bg-card px-2 text-xs font-medium text-foreground"
                           >
                             <option value="TREASURER">Thủ quỹ</option>
                             <option value="MEMBER">Thành viên</option>
@@ -1906,17 +1953,17 @@ export function SimpleGoalView({
         </div>
       </section>
 
-      {/* PHẦN 3: LỊCH SỬ ĐÓNG GÓP CHUNG CỦA CẢ NHÀ */}
+      {/* PHẦN 3: LỊCH SỬ GIAO DỊCH KIỂU SAO KÊ PRIVATE BANKING */}
       <Card
         id="history-section"
         className={cn(
-          "rounded-2xl shadow-sm",
+          "rounded-2xl pb-0",
           mobileTab !== "history" && "hidden md:block"
         )}
       >
-        <CardHeader className="pb-3 space-y-3">
+        <CardHeader className="pb-4 space-y-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle className="text-lg sm:text-xl font-bold">
+            <CardTitle className="text-lg sm:text-xl">
               Lịch sử đóng góp chung
             </CardTitle>
 
@@ -1926,9 +1973,9 @@ export function SimpleGoalView({
                   type="button"
                   variant="outline"
                   onClick={handleExportCsv}
-                  className="h-10 rounded-xl bg-card text-sm font-semibold"
+                  className="h-9 rounded-xl bg-card text-xs sm:text-sm font-medium"
                 >
-                  <Download className="size-4" />
+                  <Download className="size-3.5" />
                   Xuất Excel (.csv)
                 </Button>
               )}
@@ -1937,7 +1984,7 @@ export function SimpleGoalView({
                 aria-label="Lọc theo tên thành viên"
                 value={memberFilter}
                 onChange={(e) => setMemberFilter(e.target.value)}
-                className="h-10 rounded-xl border border-input bg-background px-3 text-sm font-medium sm:w-52"
+                className="h-9 rounded-xl border border-border bg-card px-3 text-xs sm:text-sm font-medium text-foreground sm:w-52"
               >
                 <option value="ALL">Tất cả mọi người</option>
                 {members.map((m) => (
@@ -1949,17 +1996,17 @@ export function SimpleGoalView({
             </div>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
             {statusPillOptions.map((pill) => (
               <button
                 key={pill.value}
                 type="button"
                 onClick={() => setStatusFilter(pill.value)}
                 className={cn(
-                  "h-10 sm:h-9 shrink-0 rounded-full border px-4 text-xs sm:text-sm font-semibold transition-colors",
+                  "h-9 sm:h-8 shrink-0 rounded-lg border px-3 text-xs font-medium transition-colors tabular-nums",
                   statusFilter === pill.value
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:bg-muted"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 {pill.label}
@@ -1967,7 +2014,7 @@ export function SimpleGoalView({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { value: "ALL", label: "Mọi loại" },
@@ -1981,14 +2028,14 @@ export function SimpleGoalView({
                 type="button"
                 onClick={() => setTypeFilter(opt.value)}
                 className={cn(
-                  "h-7 rounded-lg border px-2.5 text-xs font-semibold transition-colors",
+                  "h-7 rounded-md border px-2.5 text-[11px] font-medium transition-colors",
                   typeFilter === opt.value
                     ? opt.value === "INTEREST"
-                      ? "border-teal-500 bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-200"
+                      ? "border-accent-gold/60 bg-accent-gold/12 text-[#8A6325] dark:text-accent-gold"
                       : opt.value === "EXPENSE"
-                        ? "border-orange-500 bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-200"
-                        : "border-slate-800 bg-slate-800 text-white dark:border-emerald-600 dark:bg-emerald-600"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted"
+                        ? "border-destructive/40 bg-destructive/10 text-destructive"
+                        : "border-primary/40 bg-primary/10 text-primary"
+                    : "border-border/80 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 {opt.label}
@@ -1997,13 +2044,13 @@ export function SimpleGoalView({
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="px-0">
           {filteredEntries.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
+            <p className="py-12 px-4 text-center text-sm text-muted-foreground border-t border-border/70">
               Chưa có khoản nào phù hợp với bộ lọc hiện tại.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-border/70 border-t border-border/70">
               {filteredEntries.map((entry) => {
                 const authorName = memberNames[entry.user_id] ?? "Thành viên";
                 const isBusy = reviewingId === entry.id;
@@ -2016,73 +2063,72 @@ export function SimpleGoalView({
                 return (
                   <div
                     key={entry.id}
-                    className="rounded-xl border border-border bg-background/60 p-4 space-y-3"
+                    className="px-4 sm:px-5 py-3.5 sm:py-4 transition-colors hover:bg-muted/30 space-y-2.5"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                      <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         <UserAvatar
                           userId={entry.user_id}
                           name={authorName}
                           avatarUrl={memberAvatars[entry.user_id] ?? null}
-                          size="md"
-                          className="mt-0.5"
+                          size="sm"
+                          className="mt-0.5 shrink-0"
                         />
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-bold text-base text-foreground">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-semibold text-sm text-foreground">
                               {authorName}
                             </span>
-                            <Badge
-                              className={cn(
-                                "text-[11px] font-semibold border",
-                                isInterest
-                                  ? "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-800"
-                                  : isExpense
-                                    ? "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-200 dark:border-orange-800"
-                                    : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800"
-                              )}
-                            >
-                              {ENTRY_TYPE_LABELS[entryKind]}
-                            </Badge>
-                            <Badge
-                              variant={
-                                entry.status === "VERIFIED"
-                                  ? "default"
-                                  : entry.status === "REJECTED"
-                                    ? "destructive"
-                                    : "secondary"
-                              }
-                              className={cn(
-                                "text-xs font-semibold",
-                                entry.status === "PENDING" &&
-                                  "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800"
-                              )}
-                            >
-                              {LEDGER_STATUS_LABELS[entry.status]}
-                            </Badge>
+                            {isInterest && (
+                              <Badge variant="gold">
+                                {ENTRY_TYPE_LABELS[entryKind]}
+                              </Badge>
+                            )}
+                            {isExpense && (
+                              <Badge variant="destructive">
+                                {ENTRY_TYPE_LABELS[entryKind]}
+                              </Badge>
+                            )}
+                            {entry.status === "PENDING" && (
+                              <Badge variant="gold">
+                                {LEDGER_STATUS_LABELS[entry.status]}
+                              </Badge>
+                            )}
+                            {entry.status === "REJECTED" && (
+                              <Badge variant="destructive">
+                                {LEDGER_STATUS_LABELS[entry.status]}
+                              </Badge>
+                            )}
                           </div>
-                          <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-                            Ngày{" "}
+                          {entry.note && (
+                            <p className="text-xs sm:text-sm text-foreground/80 leading-snug break-words">
+                              {entry.note}
+                            </p>
+                          )}
+                          <p className="text-[11px] sm:text-xs text-muted-foreground tabular-nums">
                             {formatDateVN(
                               String(entry.transaction_date).slice(0, 10)
                             )}
-                            {entry.note ? ` · ${entry.note}` : ""}
+                            {entry.status === "VERIFIED" &&
+                            entryKind === "CONTRIBUTION"
+                              ? ` · ${LEDGER_STATUS_LABELS[entry.status]}`
+                              : ""}
                           </p>
                         </div>
                       </div>
 
                       <p
                         className={cn(
-                          "text-xl font-bold tabular-nums shrink-0",
+                          "text-base sm:text-lg font-semibold tabular-nums shrink-0 text-right",
                           entry.status === "REJECTED"
                             ? "line-through text-muted-foreground"
                             : isExpense
-                              ? "text-orange-700 dark:text-orange-400"
+                              ? "text-destructive"
                               : isInterest
-                                ? "text-teal-700 dark:text-teal-400"
+                                ? "text-[#9A702D] dark:text-accent-gold"
                                 : isPositive
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : "text-rose-600 dark:text-rose-400"
+                                  ? "text-primary"
+                                  : "text-destructive"
                         )}
                       >
                         {isExpense ? (
@@ -2098,62 +2144,62 @@ export function SimpleGoalView({
                       </p>
                     </div>
 
-                    {/* Hàng cảm xúc động viên cho các khoản Đã xác nhận (VERIFIED) */}
-                    {entry.status === "VERIFIED" && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {REACTION_OPTIONS.map((opt) => {
-                          const matching = reactions.filter(
-                            (r) =>
-                              r.entry_id === entry.id && r.emoji === opt.emoji
-                          );
-                          const count = matching.length;
-                          const reactedByMe = matching.some(
-                            (r) => r.user_id === currentUserId
-                          );
-                          const tooltipNames = matching
-                            .map((r) => memberNames[r.user_id] ?? "Thành viên")
-                            .join(", ");
-
-                          return (
-                            <button
-                              key={opt.emoji}
-                              type="button"
-                              onClick={() =>
-                                handleToggleReaction(entry.id, opt.emoji)
-                              }
-                              title={
-                                count > 0
-                                  ? `${opt.label}: ${tooltipNames}`
-                                  : opt.label
-                              }
-                              className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 tabular-nums",
-                                reactedByMe
-                                  ? "border-primary/40 bg-primary/10 text-primary"
-                                  : "border-border bg-card text-muted-foreground hover:bg-muted"
-                              )}
-                            >
-                              <span aria-hidden="true">{opt.icon}</span>
-                              {count > 0 && <span>{count}</span>}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {(entry.receipt_url ||
+                    {/* Hàng cảm xúc gọn & thao tác ngay dưới nội dung */}
+                    {(entry.status === "VERIFIED" ||
+                      entry.receipt_url ||
                       (canConfirm && entry.status === "PENDING")) && (
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
+                      <div className="pl-10 flex flex-wrap items-center gap-1.5">
+                        {entry.status === "VERIFIED" &&
+                          REACTION_OPTIONS.map((opt) => {
+                            const matching = reactions.filter(
+                              (r) =>
+                                r.entry_id === entry.id && r.emoji === opt.emoji
+                            );
+                            const count = matching.length;
+                            const reactedByMe = matching.some(
+                              (r) => r.user_id === currentUserId
+                            );
+                            const tooltipNames = matching
+                              .map(
+                                (r) => memberNames[r.user_id] ?? "Thành viên"
+                              )
+                              .join(", ");
+
+                            return (
+                              <button
+                                key={opt.emoji}
+                                type="button"
+                                onClick={() =>
+                                  handleToggleReaction(entry.id, opt.emoji)
+                                }
+                                title={
+                                  count > 0
+                                    ? `${opt.label}: ${tooltipNames}`
+                                    : opt.label
+                                }
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors active:scale-95 tabular-nums",
+                                  reactedByMe
+                                    ? "border-accent-gold/55 bg-accent-gold/10 text-foreground"
+                                    : "border-border/80 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+                                )}
+                              >
+                                <span aria-hidden="true">{opt.icon}</span>
+                                {count > 0 && <span>{count}</span>}
+                              </button>
+                            );
+                          })}
+
                         {entry.receipt_url && (
                           <Button
                             type="button"
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             onClick={() => handleOpenReceipt(entry.receipt_url!)}
-                            className="h-9 text-xs sm:text-sm bg-card font-medium"
+                            className="h-7 rounded-md bg-card text-[11px] font-medium"
                           >
-                            <FileImage className="size-4" />
-                            Xem ảnh chuyển khoản
+                            <FileImage className="size-3" />
+                            Ảnh chuyển khoản
                           </Button>
                         )}
 
@@ -2161,25 +2207,25 @@ export function SimpleGoalView({
                           <>
                             <Button
                               type="button"
-                              size="sm"
+                              size="xs"
                               disabled={isBusy}
                               onClick={() => handleConfirm(entry.id, "VERIFIED")}
-                              className="h-9 px-4 text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                              className="h-7 px-3 rounded-md text-[11px] font-semibold"
                             >
                               {isBusy ? (
-                                <Loader2 className="size-4 animate-spin" />
+                                <Loader2 className="size-3 animate-spin" />
                               ) : (
-                                <Check className="size-4" />
+                                <Check className="size-3" />
                               )}
-                              Xác nhận đã nhận tiền
+                              Xác nhận
                             </Button>
                             <Button
                               type="button"
                               variant="outline"
-                              size="sm"
+                              size="xs"
                               disabled={isBusy}
                               onClick={() => handleConfirm(entry.id, "REJECTED")}
-                              className="h-9 text-xs sm:text-sm border-destructive/40 text-destructive hover:bg-destructive/10"
+                              className="h-7 rounded-md text-[11px] border-destructive/35 text-destructive hover:bg-destructive/10"
                             >
                               Từ chối
                             </Button>
@@ -3422,23 +3468,22 @@ export function SimpleGoalView({
                   name={selectedMember.fullName}
                   avatarUrl={selectedMember.avatarUrl}
                   size="xl"
-                  className="ring-4 ring-emerald-50 shadow-sm"
+                  className="ring-2 ring-accent-gold/40"
                 />
-                <div className="space-y-1">
-                  <DialogTitle className="text-xl font-bold text-foreground">
+                <div className="space-y-1.5">
+                  <DialogTitle className="text-xl text-foreground">
                     {selectedMember.fullName}
                   </DialogTitle>
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
                     {selectedMember.nickname && (
-                      <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200 font-semibold">
+                      <Badge variant="gold">
                         {selectedMember.nickname}
                       </Badge>
                     )}
                     <Badge
                       variant={
-                        selectedMember.role === "OWNER" ? "default" : "secondary"
+                        selectedMember.role === "OWNER" ? "primary" : "default"
                       }
-                      className="font-semibold"
                     >
                       {ROLE_LABELS[selectedMember.role]}
                     </Badge>
@@ -3452,19 +3497,19 @@ export function SimpleGoalView({
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/80 p-3.5 text-center">
-                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                <div className="rounded-xl bg-muted/50 border border-border p-3.5 text-center space-y-0.5">
+                  <p className="text-[11px] font-medium text-muted-foreground">
                     Đã góp trong quỹ này
                   </p>
-                  <p className="text-lg font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
+                  <p className="font-display text-lg font-semibold text-primary tabular-nums">
                     <Money amount={selectedMember.verifiedTotal} />
                   </p>
                 </div>
-                <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 text-center">
-                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                <div className="rounded-xl bg-muted/50 border border-border p-3.5 text-center space-y-0.5">
+                  <p className="text-[11px] font-medium text-muted-foreground">
                     Tỷ trọng đóng góp
                   </p>
-                  <p className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  <p className="font-display text-lg font-semibold text-foreground tabular-nums">
                     {selectedMemberShare}%
                   </p>
                 </div>
@@ -3472,7 +3517,7 @@ export function SimpleGoalView({
 
               {selectedMemberStats && (
                 <div className="space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                     Huy hiệu trong quỹ
                   </p>
                   <BadgeList
@@ -3483,7 +3528,7 @@ export function SimpleGoalView({
               )}
 
               <div className="space-y-2.5 pt-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                   Các lần đóng góp đã xác nhận (
                   {selectedMemberVerifiedEntries.length})
                 </p>
@@ -3494,11 +3539,11 @@ export function SimpleGoalView({
                     xác nhận.
                   </p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="divide-y divide-border/70 border-y border-border/70">
                     {selectedMemberVerifiedEntries.map((entry) => (
                       <div
                         key={entry.id}
-                        className="rounded-xl border border-border bg-muted/20 p-3 space-y-1.5"
+                        className="py-3 space-y-1.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-0.5 min-w-0">
@@ -3515,10 +3560,10 @@ export function SimpleGoalView({
                           </div>
                           <p
                             className={cn(
-                              "text-sm sm:text-base font-bold tabular-nums shrink-0",
+                              "text-sm sm:text-base font-semibold tabular-nums shrink-0",
                               entry.amount >= 0
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-rose-600 dark:text-rose-400"
+                                ? "text-primary"
+                                : "text-destructive"
                             )}
                           >
                             <Money
@@ -3532,7 +3577,7 @@ export function SimpleGoalView({
                           <Button
                             type="button"
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             onClick={() => handleOpenReceipt(entry.receipt_url!)}
                             className="h-7 text-xs bg-card"
                           >

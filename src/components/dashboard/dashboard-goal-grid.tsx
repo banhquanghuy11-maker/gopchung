@@ -3,19 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { Archive, ArrowRight, Home } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
 import { AnimatedMoney } from "@/components/AnimatedMoney";
 import { Money } from "@/components/PrivacyProvider";
-import { getDreamByCategory } from "@/lib/dreams";
 import { computeProgressPercent } from "@/lib/finance/goalHelpers";
-import {
-  ROLE_LABELS,
-  type GoalMemberRole,
-  type GoalRow,
-} from "@/types/database";
+import type { GoalMemberRole, GoalRow } from "@/types/database";
 
 export interface DashboardGoalCardItem {
   goal: GoalRow;
@@ -39,22 +33,23 @@ function GoalCards({
     return (
       <Card className="border-dashed shadow-none bg-card/70 rounded-2xl">
         <CardContent className="py-12 px-5 text-center space-y-3">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Home className="size-7" />
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-border bg-muted text-primary">
+            <Home className="size-5" />
           </div>
-          <p className="text-base font-bold text-foreground">{emptyLabel}</p>
+          <p className="text-sm sm:text-base font-medium text-muted-foreground max-w-md mx-auto">
+            {emptyLabel}
+          </p>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-      {items.map(({ goal, role, verified, pendingCount }) => {
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+      {items.map(({ goal, verified, pendingCount }) => {
         const target = Number(goal.target_amount);
         const percent = computeProgressPercent(verified, target);
         const clampedPercent = Math.min(100, Math.max(0, percent));
-        const dream = getDreamByCategory(goal.category);
 
         return (
           <Link
@@ -62,73 +57,61 @@ function GoalCards({
             href={`/goals/${goal.id}`}
             className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl"
           >
-            <Card className="h-full overflow-hidden rounded-2xl p-0 gap-0 shadow-sm transition-all duration-200 group-hover:-translate-y-0.5 group-hover:ring-primary/40 group-hover:shadow-md">
+            <Card className="h-full overflow-hidden rounded-2xl p-0 gap-0 border border-border bg-card transition-all duration-200 group-hover:border-primary/40">
               <GoalCoverBanner
                 coverImage={goal.cover_image}
                 category={goal.category}
                 alt={goal.name}
                 className="aspect-[16/9]"
               >
-                <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge className="bg-white/92 text-slate-900 border-0 backdrop-blur-xs text-xs font-semibold shadow-xs">
-                      {dream.shortLabel}
-                    </Badge>
-                    <Badge
-                      variant={role === "OWNER" ? "default" : "secondary"}
-                      className="text-xs font-semibold shadow-xs"
-                    >
-                      {ROLE_LABELS[role]}
-                    </Badge>
-                  </div>
-                  {pendingCount > 0 && (
-                    <Badge className="bg-amber-400 text-amber-950 border-0 text-xs font-bold shadow-xs">
-                      {pendingCount} chờ xác nhận
-                    </Badge>
-                  )}
-                </div>
+                <span className="absolute top-3 right-3 rounded-md border border-white/15 bg-[#111110]/60 px-2 py-0.5 text-xs font-semibold text-[#FAF8F4] backdrop-blur-xs tabular-nums">
+                  {percent.toLocaleString("vi-VN")}%
+                </span>
 
-                <div className="absolute bottom-3 left-4 right-4 space-y-2">
-                  <div className="flex items-end justify-between gap-2">
-                    <h3 className="text-xl font-bold text-white leading-tight drop-shadow-sm line-clamp-1">
-                      {goal.name}
-                    </h3>
-                    <span className="text-sm font-bold text-white tabular-nums shrink-0 drop-shadow-sm">
-                      {percent.toLocaleString("vi-VN")}%
-                    </span>
-                  </div>
-                  <div className="h-2.5 w-full rounded-full bg-white/30 backdrop-blur-xs overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-emerald-400 transition-all duration-300"
-                      style={{ width: `${clampedPercent}%` }}
-                    />
-                  </div>
+                <div className="absolute inset-x-0 bottom-0 p-4">
+                  <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#FAF8F4] leading-tight line-clamp-1">
+                    {goal.name}
+                  </h3>
                 </div>
               </GoalCoverBanner>
 
-              <CardContent className="p-4 flex items-center justify-between gap-3">
-                <div className="min-w-0 tabular-nums">
-                  <p className="text-lg font-bold text-primary truncate">
-                    <AnimatedMoney amount={verified} />
+              <CardContent className="p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="min-w-0 truncate tabular-nums">
+                    <span className="font-display text-lg font-semibold text-foreground">
+                      <AnimatedMoney amount={verified} />
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {" "}
+                      / <Money amount={target} />
+                    </span>
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    Mục tiêu <Money amount={target} />
-                  </p>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {pendingCount > 0 ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A6325] dark:text-accent-gold tabular-nums">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-accent-gold"
+                        />
+                        {pendingCount} chờ duyệt
+                      </span>
+                    ) : goal.status === "ARCHIVED" ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                        <Archive className="size-3.5" />
+                        Lưu trữ
+                      </span>
+                    ) : null}
+                    <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+                  </div>
                 </div>
 
-                <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary shrink-0 group-hover:translate-x-0.5 transition-transform">
-                  {goal.status === "ARCHIVED" ? (
-                    <>
-                      <Archive className="size-4" />
-                      Xem lại
-                    </>
-                  ) : (
-                    <>
-                      Mở quỹ
-                      <ArrowRight className="size-4" />
-                    </>
-                  )}
-                </span>
+                <div className="h-[3px] w-full rounded-full bg-muted overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all duration-300"
+                    style={{ width: `${clampedPercent}%` }}
+                  />
+                </div>
               </CardContent>
             </Card>
           </Link>
@@ -143,13 +126,19 @@ export function DashboardGoalGrid({ items }: DashboardGoalGridProps) {
   const archivedItems = items.filter((i) => i.goal.status === "ARCHIVED");
 
   return (
-    <Tabs defaultValue="active" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TabsList className="h-11 sm:h-10 p-1 w-full sm:w-auto">
-          <TabsTrigger value="active" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
+    <Tabs defaultValue="active" className="space-y-5">
+      <div className="border-b border-border">
+        <TabsList variant="line" className="h-auto p-0 gap-6">
+          <TabsTrigger
+            value="active"
+            className="px-0 pb-3 pt-1 text-sm font-semibold data-active:text-primary after:bg-accent-gold group-data-horizontal/tabs:after:bottom-[-1px]"
+          >
             Đang thực hiện ({activeItems.length})
           </TabsTrigger>
-          <TabsTrigger value="archived" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
+          <TabsTrigger
+            value="archived"
+            className="px-0 pb-3 pt-1 text-sm font-semibold data-active:text-primary after:bg-accent-gold group-data-horizontal/tabs:after:bottom-[-1px]"
+          >
             Đã lưu trữ ({archivedItems.length})
           </TabsTrigger>
         </TabsList>

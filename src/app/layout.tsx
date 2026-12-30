@@ -33,6 +33,7 @@ const SOFTWARE_JSON_LD = JSON.stringify({
 const fraunces = Fraunces({
   variable: "--font-display",
   subsets: ["latin", "vietnamese"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
