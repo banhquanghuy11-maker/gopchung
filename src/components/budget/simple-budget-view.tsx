@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/money-input";
 import { Money } from "@/components/PrivacyProvider";
+import { SavingsInsight } from "@/components/SavingsInsight";
 import { useToast } from "@/components/toast-provider";
 import {
   createDailyExpenseAction,
@@ -193,6 +194,14 @@ export function SimpleBudgetView({
           </p>
         </CardContent>
       </Card>
+
+      <SavingsInsight
+        context="budget"
+        seed={`budget-${monthYear}`}
+        budgetStatus={budgetResult.status}
+        dailySafeLimit={budgetResult.dailySafeLimit}
+        hasBudgetSetup={hasBudgetSetup}
+      />
 
       {/* 3 ô đơn giản cho tháng hiện tại */}
       <Card className="rounded-2xl shadow-sm">

@@ -9,7 +9,13 @@ import {
   DashboardGoalGrid,
   type DashboardGoalCardItem,
 } from "@/components/dashboard/dashboard-goal-grid";
-import { computeVerifiedBalance } from "@/lib/finance/goalHelpers";
+import { SavingsInsight } from "@/components/SavingsInsight";
+import {
+  computeVerifiedBalance,
+  resolveEntryType,
+  toMonthYear,
+} from "@/lib/finance/goalHelpers";
+import { calculateMonthlyStreak } from "@/lib/motivation";
 import type {
   GoalMemberRole,
   GoalRow,
@@ -108,6 +114,14 @@ async function DashboardContent() {
   let goals: GoalRow[] = [];
   const verifiedByGoal = new Map<string, number>();
   const pendingCountByGoal = new Map<string, number>();
+  const contributedThisMonthGoals = new Set<string>();
+  const myContributionEntries: Array<
+    Pick<
+      LedgerEntryRow,
+      "amount" | "status" | "entry_type" | "type" | "transaction_date"
+    >
+  > = [];
+  const currentMonthYear = toMonthYear(new Date());
   let queryError: string | null = membershipError?.message ?? null;
 
   if (goalIds.length > 0) {
@@ -116,13 +130,15 @@ async function DashboardContent() {
         supabase
           .from("goals")
           .select(
-            "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name, category, cover_image"
+            "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name, category, cover_image, reminder_day"
           )
           .in("id", goalIds)
           .order("start_date", { ascending: false }),
         supabase
           .from("ledger_entries")
-          .select("goal_id, amount, status, entry_type, type")
+          .select(
+            "goal_id, user_id, amount, status, entry_type, type, transaction_date"
+          )
           .in("goal_id", goalIds),
       ]);
 
@@ -153,12 +169,38 @@ async function DashboardContent() {
             (pendingCountByGoal.get(entry.goal_id) ?? 0) + 1
           );
         }
+
+        if (
+          entry.user_id === user.id &&
+          resolveEntryType(entry) === "CONTRIBUTION" &&
+          entry.status !== "REJECTED"
+        ) {
+          myContributionEntries.push({
+            amount: Number(entry.amount),
+            status: entry.status,
+            entry_type: entry.entry_type,
+            type: entry.type,
+            transaction_date: entry.transaction_date,
+          });
+          if (String(entry.transaction_date).slice(0, 7) === currentMonthYear) {
+            contributedThisMonthGoals.add(entry.goal_id);
+          }
+        }
       }
       for (const [gId, entries] of grouped.entries()) {
         verifiedByGoal.set(gId, computeVerifiedBalance(entries));
       }
     }
   }
+
+  const activeGoals = goals.filter((g) => g.status !== "ARCHIVED");
+  const reminderGoal = activeGoals.find(
+    (g) => !contributedThisMonthGoals.has(g.id)
+  );
+  const monthlyStreak = calculateMonthlyStreak(
+    myContributionEntries,
+    new Date()
+  );
 
   const cardItems: DashboardGoalCardItem[] = goals.map((goal) => ({
     goal,
@@ -187,6 +229,15 @@ async function DashboardContent() {
             <CreateGoalDialog fullWidth />
             <JoinGoalDialog fullWidth />
           </div>
+
+          <SavingsInsight
+            context="dashboard"
+            seed="dashboard"
+            goalName={reminderGoal?.name}
+            reminderDay={reminderGoal?.reminder_day ?? null}
+            hasContributedThisMonth={!reminderGoal}
+            streak={monthlyStreak}
+          />
         </section>
 
         {queryError && (

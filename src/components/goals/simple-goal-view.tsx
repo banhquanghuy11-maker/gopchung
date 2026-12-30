@@ -49,7 +49,8 @@ import { Separator } from "@/components/ui/separator";
 import { BadgeList } from "@/components/badge-list";
 import { AnimatedMoney } from "@/components/AnimatedMoney";
 import { MonthlyChart } from "@/components/MonthlyChart";
-import { Money } from "@/components/PrivacyProvider";
+import { Money, usePrivacy } from "@/components/PrivacyProvider";
+import { SavingsInsight } from "@/components/SavingsInsight";
 import { UserAvatar } from "@/components/UserAvatar";
 import { MoneyInput } from "@/components/money-input";
 import { CoverPicker } from "@/components/goals/cover-picker";
@@ -92,9 +93,14 @@ import {
   computeProgressPercent,
   resolveEntryType,
   toISODateLocal,
+  toMonthYear,
   type GoalFinancialSummary,
   type MonthlyGrowthForecast,
 } from "@/lib/finance/goalHelpers";
+import {
+  calculateMonthlyStreak,
+  estimateDaysSaved,
+} from "@/lib/motivation";
 import {
   estimateMonthsRemaining,
   formatSimpleDuration,
@@ -200,6 +206,7 @@ export function SimpleGoalView({
 }: SimpleGoalViewProps) {
   const router = useRouter();
   const toast = useToast();
+  const { hideAmounts } = usePrivacy();
   const canRecord = currentUserRole !== "VIEWER";
   const canConfirm =
     currentUserRole === "OWNER" || currentUserRole === "TREASURER";
@@ -237,6 +244,20 @@ export function SimpleGoalView({
     verifiedBalance,
     totalMonthlyTarget
   );
+  const goalMonthlyStreak = React.useMemo(
+    () => calculateMonthlyStreak(entries, new Date()),
+    [entries]
+  );
+  const hasContributedThisMonth = React.useMemo(() => {
+    const currentMonth = toMonthYear(new Date());
+    return entries.some(
+      (e) =>
+        e.user_id === currentUserId &&
+        e.status !== "REJECTED" &&
+        resolveEntryType(e) === "CONTRIBUTION" &&
+        String(e.transaction_date).slice(0, 7) === currentMonth
+    );
+  }, [entries, currentUserId]);
   const pendingCount = entries.filter((e) => e.status === "PENDING").length;
   const rejectedCount = entries.filter((e) => e.status === "REJECTED").length;
   const totalMemberVerified = members.reduce(
@@ -877,6 +898,17 @@ export function SimpleGoalView({
         }
       }
 
+      const daysSaved =
+        recordMode === "CONTRIBUTION"
+          ? estimateDaysSaved(Math.abs(amount), monthlyForecast.avgMonthlyPace)
+          : null;
+      const daysSavedSuffix =
+        daysSaved && !hideAmounts
+          ? ` Khoản này đưa cả nhà tiến gần đích sớm hơn khoảng ~${daysSaved} ngày.`
+          : daysSaved
+            ? " Khoản này đưa cả nhà tiến gần đích hơn rồi!"
+            : "";
+
       submitKeyRef.current = null;
       setContributeOpen(false);
       setAmount(0);
@@ -889,7 +921,7 @@ export function SimpleGoalView({
       const okMsg =
         crossedMilestone
           ? `Đã ghi nhận lãi tiết kiệm & chúc mừng vượt mốc "${crossedMilestone.title}"!`
-          : result.message ?? "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền.";
+          : `${result.message ?? "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền."}${daysSavedSuffix}`;
       setBanner({ type: "success", message: okMsg });
       toast.success(okMsg);
       router.refresh();
@@ -1081,6 +1113,18 @@ export function SimpleGoalView({
         okMsg = `Đã xác nhận & chúc mừng cả nhà vừa vượt cột mốc "${crossedMilestone.title}"!`;
         void fireCelebrationConfetti(true);
       } else {
+        const daysSaved =
+          kind === "CONTRIBUTION"
+            ? estimateDaysSaved(
+                Math.abs(targetEntry?.amount ?? 0),
+                monthlyForecast.avgMonthlyPace
+              )
+            : null;
+        if (daysSaved && !hideAmounts) {
+          okMsg = `Đã xác nhận! Khoản này đưa cả nhà tiến gần đích sớm hơn khoảng ~${daysSaved} ngày.`;
+        } else if (daysSaved) {
+          okMsg = "Đã xác nhận! Khoản này đưa cả nhà tiến gần đích hơn rồi.";
+        }
         void fireCelebrationConfetti(false);
       }
     }
@@ -1351,6 +1395,18 @@ export function SimpleGoalView({
           </div>
         </CardContent>
       </Card>
+
+      <SavingsInsight
+        context="goal"
+        seed={goal.id}
+        goalName={goal.name}
+        category={goal.category}
+        progressPercent={progressPercent}
+        remainingAmount={Math.max(0, targetAmount - verifiedBalance)}
+        reminderDay={goal.reminder_day}
+        hasContributedThisMonth={hasContributedThisMonth}
+        streak={goalMonthlyStreak}
+      />
 
       {banner && (
         <div

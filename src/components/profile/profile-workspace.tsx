@@ -43,6 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PushSettingsCard } from "@/components/profile/push-settings-card";
+import { ReminderToneCard } from "@/components/profile/reminder-tone-card";
 import { useToast } from "@/components/toast-provider";
 import { CREATOR } from "@/lib/creator";
 import { newPasswordSchema } from "@/lib/auth/schemas";
@@ -540,6 +541,7 @@ export function ProfileWorkspace({
         {/* Tab 2: Cài đặt & Bảo mật */}
         <TabsContent value="settings" className="mt-0 space-y-4">
           <PushSettingsCard />
+          <ReminderToneCard />
 
           <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
             <CardHeader className="pb-3">
