@@ -3,11 +3,21 @@ export type GoalStatus = "ACTIVE" | "COMPLETED" | "ARCHIVED";
 export type LedgerEntryType = "DEPOSIT" | "INTEREST" | "WITHDRAWAL" | "ADJUSTMENT";
 export type LedgerEntryStatus = "PENDING" | "VERIFIED" | "REJECTED";
 export type ExpenseCategory = "Ăn uống" | "Di chuyển" | "Sinh hoạt" | "Khác";
+export type ReactionEmoji = "heart" | "clap" | "fire";
 
 export interface ProfileRow {
   id: string;
   full_name: string | null;
   avatar_url: string | null;
+  nickname: string | null;
+  bio: string | null;
+}
+
+export interface EntryReactionRow {
+  id: string;
+  entry_id: string;
+  user_id: string;
+  emoji: ReactionEmoji;
 }
 
 export interface GoalRow {
@@ -93,6 +103,8 @@ export interface MemberWithProfile {
   role: GoalMemberRole;
   fullName: string;
   avatarUrl: string | null;
+  nickname: string | null;
+  bio: string | null;
   verifiedTotal: number;
 }
 

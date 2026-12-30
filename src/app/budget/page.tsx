@@ -61,7 +61,7 @@ async function BudgetContent() {
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("full_name")
+      .select("full_name, avatar_url")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -156,7 +156,11 @@ async function BudgetContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <AppNav displayName={displayName} />
+      <AppNav
+        userId={user.id}
+        displayName={displayName}
+        avatarUrl={profile?.avatar_url ?? null}
+      />
 
       <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-5">
         <div className="space-y-1">

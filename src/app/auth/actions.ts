@@ -180,15 +180,22 @@ export async function updateProfileNameAction(
 
   const parsed = updateProfileNameSchema.safeParse({
     fullName: String(formData.get("fullName") ?? ""),
+    nickname: String(formData.get("nickname") ?? ""),
+    bio: String(formData.get("bio") ?? ""),
   });
 
   if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "");
+      if (key && !fieldErrors[key]) {
+        fieldErrors[key] = issue.message;
+      }
+    }
     return {
       status: "error",
-      message: parsed.error.issues[0]?.message ?? "Tên hiển thị chưa hợp lệ.",
-      fieldErrors: {
-        fullName: parsed.error.issues[0]?.message ?? "Tên hiển thị chưa hợp lệ.",
-      },
+      message: parsed.error.issues[0]?.message ?? "Thông tin hồ sơ chưa hợp lệ.",
+      fieldErrors,
     };
   }
 
@@ -204,14 +211,20 @@ export async function updateProfileNameAction(
     };
   }
 
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .upsert({ id: user.id, full_name: parsed.data.fullName }, { onConflict: "id" });
+  const { error: profileError } = await supabase.from("profiles").upsert(
+    {
+      id: user.id,
+      full_name: parsed.data.fullName,
+      nickname: parsed.data.nickname?.trim() || null,
+      bio: parsed.data.bio?.trim() || null,
+    },
+    { onConflict: "id" }
+  );
 
   if (profileError) {
     return {
       status: "error",
-      message: `Chưa lưu được tên hiển thị (${profileError.message}).`,
+      message: `Chưa lưu được hồ sơ (${profileError.message}).`,
     };
   }
 
@@ -232,7 +245,61 @@ export async function updateProfileNameAction(
 
   return {
     status: "success",
-    message: "Đã cập nhật tên hiển thị!",
+    message: "Đã cập nhật hồ sơ cá nhân!",
+  };
+}
+
+export async function updateProfileAvatarAction(
+  avatarUrl: string | null
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return { status: "error", message: "Chưa cấu hình kết nối Supabase." };
+  }
+
+  const cleanUrl = avatarUrl?.trim() || null;
+  if (cleanUrl) {
+    try {
+      const parsed = new URL(cleanUrl);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+        return { status: "error", message: "Đường dẫn ảnh đại diện không hợp lệ." };
+      }
+    } catch {
+      return { status: "error", message: "Đường dẫn ảnh đại diện không hợp lệ." };
+    }
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      status: "error",
+      message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ id: user.id, avatar_url: cleanUrl }, { onConflict: "id" });
+
+  if (error) {
+    return {
+      status: "error",
+      message: `Chưa cập nhật được ảnh đại diện (${error.message}).`,
+    };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: cleanUrl
+      ? "Đã cập nhật ảnh đại diện!"
+      : "Đã xóa ảnh đại diện, quay về chữ viết tắt mặc định.",
   };
 }
 

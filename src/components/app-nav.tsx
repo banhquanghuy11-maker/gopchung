@@ -6,10 +6,13 @@ import { Calculator, Home, LogOut, Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/auth/actions";
+import { UserAvatar } from "@/components/UserAvatar";
 import { cn } from "@/lib/utils";
 
 interface AppNavProps {
+  userId?: string;
   displayName?: string;
+  avatarUrl?: string | null;
 }
 
 const NAV_ITEMS = [
@@ -38,9 +41,8 @@ const NAV_ITEMS = [
   },
 ];
 
-export function AppNav({ displayName }: AppNavProps) {
+export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
   const pathname = usePathname();
-  const initial = (displayName?.trim()[0] ?? "B").toUpperCase();
   const isProfileActive = pathname === "/profile";
 
   return (
@@ -86,9 +88,12 @@ export function AppNav({ displayName }: AppNavProps) {
                   : "border-border bg-card text-foreground hover:bg-muted/70"
               )}
             >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-bold text-primary">
-                {initial}
-              </span>
+              <UserAvatar
+                userId={userId}
+                name={displayName}
+                avatarUrl={avatarUrl}
+                size="sm"
+              />
               <span className="hidden sm:inline-block max-w-[130px] truncate">
                 {displayName || "Tài khoản"}
               </span>

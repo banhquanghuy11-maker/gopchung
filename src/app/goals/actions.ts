@@ -1181,6 +1181,91 @@ export async function deletePhaseAction(payload: {
   };
 }
 
+export async function toggleEntryReactionAction(payload: {
+  goalId: string;
+  entryId: string;
+  emoji: "heart" | "clap" | "fire";
+}): Promise<ActionResult<{ active: boolean }>> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, entryId, emoji } = payload;
+
+  if (emoji !== "heart" && emoji !== "clap" && emoji !== "fire") {
+    return { status: "error", message: "Cảm xúc không hợp lệ." };
+  }
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return { status: "error", message: "Bạn không thuộc quỹ này." };
+  }
+
+  const { data: entry } = await supabase
+    .from("ledger_entries")
+    .select("id, status")
+    .eq("id", entryId)
+    .eq("goal_id", goalId)
+    .maybeSingle();
+
+  if (!entry || entry.status !== "VERIFIED") {
+    return {
+      status: "error",
+      message: "Chỉ có thể thả cảm xúc cho khoản đã xác nhận.",
+    };
+  }
+
+  const { data: existing } = await supabase
+    .from("entry_reactions")
+    .select("id")
+    .eq("entry_id", entryId)
+    .eq("user_id", user.id)
+    .eq("emoji", emoji)
+    .maybeSingle();
+
+  if (existing) {
+    const { error } = await supabase
+      .from("entry_reactions")
+      .delete()
+      .eq("id", existing.id)
+      .eq("user_id", user.id);
+
+    if (error) {
+      return {
+        status: "error",
+        message: mapDatabaseError(error, "Không thể bỏ cảm xúc."),
+      };
+    }
+
+    revalidatePath(`/goals/${goalId}`);
+    return { status: "success", data: { active: false } };
+  }
+
+  const { error } = await supabase.from("entry_reactions").insert({
+    entry_id: entryId,
+    user_id: user.id,
+    emoji,
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể thả cảm xúc."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  return { status: "success", data: { active: true } };
+}
+
 export async function updateMemberRoleAction(payload: {
   goalId: string;
   targetUserId: string;

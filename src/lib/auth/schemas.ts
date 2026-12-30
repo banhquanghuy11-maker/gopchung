@@ -62,6 +62,16 @@ export const updateProfileNameSchema = z.object({
     .trim()
     .min(2, "Tên hiển thị tối thiểu 2 ký tự.")
     .max(60, "Tên hiển thị tối đa 60 ký tự."),
+  nickname: z
+    .string()
+    .trim()
+    .max(30, "Danh xưng trong nhà tối đa 30 ký tự.")
+    .optional(),
+  bio: z
+    .string()
+    .trim()
+    .max(120, "Câu động lực tối đa 120 ký tự.")
+    .optional(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

@@ -42,6 +42,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { BadgeList } from "@/components/badge-list";
+import { UserAvatar } from "@/components/UserAvatar";
 import { MoneyInput } from "@/components/money-input";
 import { CoverPicker } from "@/components/goals/cover-picker";
 import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
@@ -54,11 +56,13 @@ import {
   removeMemberAction,
   reviewLedgerEntryAction,
   saveSimpleMonthlyTargetAction,
+  toggleEntryReactionAction,
   updateGoalBankAction,
   updateGoalSettingsAction,
   updateGoalStatusAction,
   updateMemberRoleAction,
 } from "@/app/goals/actions";
+import { computeContributionBadges } from "@/lib/badges";
 import {
   VIETNAM_BANKS,
   buildTransferContent,
@@ -87,11 +91,13 @@ import {
 import {
   LEDGER_STATUS_LABELS,
   ROLE_LABELS,
+  type EntryReactionRow,
   type GoalMemberRole,
   type GoalRow,
   type LedgerEntryRow,
   type LedgerEntryStatus,
   type MemberWithProfile,
+  type ReactionEmoji,
 } from "@/types/database";
 import { createClient } from "@/utils/supabase/client";
 import { cn } from "@/lib/utils";
@@ -109,7 +115,15 @@ interface SimpleGoalViewProps {
   entries: LedgerEntryRow[];
   members: SimpleMemberCardData[];
   memberNames: Record<string, string>;
+  memberAvatars: Record<string, string | null>;
+  initialReactions: EntryReactionRow[];
 }
+
+const REACTION_OPTIONS: Array<{ emoji: ReactionEmoji; icon: string; label: string }> = [
+  { emoji: "heart", icon: "❤️", label: "Thả tim" },
+  { emoji: "clap", icon: "👏", label: "Vỗ tay" },
+  { emoji: "fire", icon: "🔥", label: "Tiếp lửa" },
+];
 
 async function copyText(text: string): Promise<void> {
   try {
@@ -135,6 +149,8 @@ export function SimpleGoalView({
   entries,
   members,
   memberNames,
+  memberAvatars,
+  initialReactions,
 }: SimpleGoalViewProps) {
   const router = useRouter();
   const toast = useToast();
@@ -291,6 +307,63 @@ export function SimpleGoalView({
   const [savingTarget, setSavingTarget] = React.useState(false);
   const [targetError, setTargetError] = React.useState<string | null>(null);
 
+  // State cảm xúc động viên (optimistic UI)
+  const [reactions, setReactions] =
+    React.useState<EntryReactionRow[]>(initialReactions);
+  const [togglingReactionKey, setTogglingReactionKey] = React.useState<
+    string | null
+  >(null);
+
+  const handleToggleReaction = async (entryId: string, emoji: ReactionEmoji) => {
+    const key = `${entryId}:${emoji}`;
+    if (togglingReactionKey === key) {
+      return;
+    }
+
+    const previous = reactions;
+    const exists = previous.some(
+      (r) => r.entry_id === entryId && r.user_id === currentUserId && r.emoji === emoji
+    );
+
+    const optimisticNext = exists
+      ? previous.filter(
+          (r) =>
+            !(
+              r.entry_id === entryId &&
+              r.user_id === currentUserId &&
+              r.emoji === emoji
+            )
+        )
+      : [
+          ...previous,
+          {
+            id: `temp-${key}`,
+            entry_id: entryId,
+            user_id: currentUserId,
+            emoji,
+          },
+        ];
+
+    setReactions(optimisticNext);
+    setTogglingReactionKey(key);
+
+    const result = await toggleEntryReactionAction({
+      goalId: goal.id,
+      entryId,
+      emoji,
+    });
+
+    setTogglingReactionKey(null);
+
+    if (result.status === "error") {
+      setReactions(previous);
+      toast.error(result.message ?? "Chưa cập nhật được cảm xúc.");
+      return;
+    }
+
+    router.refresh();
+  };
+
   // Dialog lịch sử đóng góp riêng của từng thành viên
   const [selectedMember, setSelectedMember] =
     React.useState<SimpleMemberCardData | null>(null);
@@ -336,6 +409,29 @@ export function SimpleGoalView({
     }
     return entries.filter((e) => e.user_id === selectedMember.userId);
   }, [entries, selectedMember]);
+
+  const selectedMemberVerifiedEntries = React.useMemo(() => {
+    return selectedMemberEntries.filter((e) => e.status === "VERIFIED");
+  }, [selectedMemberEntries]);
+
+  const selectedMemberShare = React.useMemo(() => {
+    if (!selectedMember || totalMemberVerified <= 0) {
+      return 0;
+    }
+    return Math.round(
+      (Math.max(0, selectedMember.verifiedTotal) / totalMemberVerified) * 100
+    );
+  }, [selectedMember, totalMemberVerified]);
+
+  const selectedMemberStats = React.useMemo(() => {
+    if (!selectedMember) {
+      return null;
+    }
+    return computeContributionBadges({
+      entries: selectedMemberEntries,
+      isOwnerOfAnyGoal: selectedMember.role === "OWNER",
+    });
+  }, [selectedMember, selectedMemberEntries]);
 
   const openSettingsDialog = () => {
     setEditName(goal.name);
@@ -1067,7 +1163,6 @@ export function SimpleGoalView({
                       100
                   )
                 : 0;
-            const initial = (member.fullName.trim()[0] ?? "N").toUpperCase();
             const canManageMember =
               isOwner && !isMe && member.role !== "OWNER";
 
@@ -1083,22 +1178,32 @@ export function SimpleGoalView({
                     className="w-full text-left flex items-center justify-between gap-2 group focus:outline-none"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/12 text-base font-bold text-primary">
-                        {initial}
-                      </span>
-                      <div className="min-w-0">
+                      <UserAvatar
+                        userId={member.userId}
+                        name={member.fullName}
+                        avatarUrl={member.avatarUrl}
+                        size="lg"
+                      />
+                      <div className="min-w-0 space-y-0.5">
                         <p className="font-bold text-base text-foreground group-hover:text-primary transition-colors truncate">
                           {member.fullName}
                           {isMe ? " (Bạn)" : ""}
                         </p>
-                        <Badge
-                          variant={
-                            member.role === "OWNER" ? "default" : "secondary"
-                          }
-                          className="mt-0.5 text-[11px] font-semibold"
-                        >
-                          {ROLE_LABELS[member.role]}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {member.nickname && (
+                            <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 text-[10px] h-5 font-semibold">
+                              {member.nickname}
+                            </Badge>
+                          )}
+                          <Badge
+                            variant={
+                              member.role === "OWNER" ? "default" : "secondary"
+                            }
+                            className="text-[11px] font-semibold"
+                          >
+                            {ROLE_LABELS[member.role]}
+                          </Badge>
+                        </div>
                       </div>
                     </div>
                     <ChevronRight className="size-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
@@ -1278,35 +1383,44 @@ export function SimpleGoalView({
                     className="rounded-xl border border-border bg-background/60 p-4 space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-base text-foreground">
-                            {authorName}
-                          </span>
-                          <Badge
-                            variant={
-                              entry.status === "VERIFIED"
-                                ? "default"
-                                : entry.status === "REJECTED"
-                                  ? "destructive"
-                                  : "secondary"
-                            }
-                            className={cn(
-                              "text-xs font-semibold",
-                              entry.status === "PENDING" &&
-                                "bg-amber-100 text-amber-900 border border-amber-300"
+                      <div className="flex items-start gap-3 min-w-0">
+                        <UserAvatar
+                          userId={entry.user_id}
+                          name={authorName}
+                          avatarUrl={memberAvatars[entry.user_id] ?? null}
+                          size="md"
+                          className="mt-0.5"
+                        />
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-base text-foreground">
+                              {authorName}
+                            </span>
+                            <Badge
+                              variant={
+                                entry.status === "VERIFIED"
+                                  ? "default"
+                                  : entry.status === "REJECTED"
+                                    ? "destructive"
+                                    : "secondary"
+                              }
+                              className={cn(
+                                "text-xs font-semibold",
+                                entry.status === "PENDING" &&
+                                  "bg-amber-100 text-amber-900 border border-amber-300"
+                              )}
+                            >
+                              {LEDGER_STATUS_LABELS[entry.status]}
+                            </Badge>
+                          </div>
+                          <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
+                            Ngày{" "}
+                            {formatDateVN(
+                              String(entry.transaction_date).slice(0, 10)
                             )}
-                          >
-                            {LEDGER_STATUS_LABELS[entry.status]}
-                          </Badge>
+                            {entry.note ? ` · ${entry.note}` : ""}
+                          </p>
                         </div>
-                        <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-                          Ngày{" "}
-                          {formatDateVN(
-                            String(entry.transaction_date).slice(0, 10)
-                          )}
-                          {entry.note ? ` · ${entry.note}` : ""}
-                        </p>
                       </div>
 
                       <p
@@ -1323,6 +1437,49 @@ export function SimpleGoalView({
                         {formatVND(entry.amount)}
                       </p>
                     </div>
+
+                    {/* Hàng cảm xúc động viên cho các khoản Đã xác nhận (VERIFIED) */}
+                    {entry.status === "VERIFIED" && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {REACTION_OPTIONS.map((opt) => {
+                          const matching = reactions.filter(
+                            (r) =>
+                              r.entry_id === entry.id && r.emoji === opt.emoji
+                          );
+                          const count = matching.length;
+                          const reactedByMe = matching.some(
+                            (r) => r.user_id === currentUserId
+                          );
+                          const tooltipNames = matching
+                            .map((r) => memberNames[r.user_id] ?? "Thành viên")
+                            .join(", ");
+
+                          return (
+                            <button
+                              key={opt.emoji}
+                              type="button"
+                              onClick={() =>
+                                handleToggleReaction(entry.id, opt.emoji)
+                              }
+                              title={
+                                count > 0
+                                  ? `${opt.label}: ${tooltipNames}`
+                                  : opt.label
+                              }
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-all active:scale-95 tabular-nums",
+                                reactedByMe
+                                  ? "border-primary/40 bg-primary/10 text-primary"
+                                  : "border-border bg-card text-muted-foreground hover:bg-muted"
+                              )}
+                            >
+                              <span aria-hidden="true">{opt.icon}</span>
+                              {count > 0 && <span>{count}</span>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {(entry.receipt_url ||
                       (canConfirm && entry.status === "PENDING")) && (
@@ -2269,7 +2426,7 @@ export function SimpleGoalView({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Lịch sử đóng góp riêng của 1 thành viên */}
+      {/* Dialog: Hồ sơ thành viên trong quỹ */}
       <Dialog
         open={Boolean(selectedMember)}
         onOpenChange={(nextOpen) => {
@@ -2278,111 +2435,157 @@ export function SimpleGoalView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-lg">
-              Lịch sử đóng góp của {selectedMember?.fullName}
-            </DialogTitle>
-            <DialogDescription className="tabular-nums">
-              Tổng đã xác nhận:{" "}
-              <strong className="text-primary">
-                {formatVND(selectedMember?.verifiedTotal ?? 0)}
-              </strong>
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-2.5">
-            {selectedMemberEntries.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {selectedMember?.fullName} chưa có khoản đóng góp nào.
-              </p>
-            ) : (
-              selectedMemberEntries.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {formatDateVN(
-                          String(entry.transaction_date).slice(0, 10)
-                        )}
-                      </p>
-                      {entry.note && (
-                        <p className="text-sm font-medium text-foreground">
-                          {entry.note}
-                        </p>
-                      )}
-                      <Badge
-                        variant={
-                          entry.status === "VERIFIED"
-                            ? "default"
-                            : entry.status === "REJECTED"
-                              ? "destructive"
-                              : "secondary"
-                        }
-                        className={cn(
-                          "text-[11px]",
-                          entry.status === "PENDING" &&
-                            "bg-amber-100 text-amber-900 border border-amber-300"
-                        )}
-                      >
-                        {LEDGER_STATUS_LABELS[entry.status]}
+        <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
+          {selectedMember && (
+            <>
+              <div className="flex flex-col items-center text-center space-y-2.5 pt-2">
+                <UserAvatar
+                  userId={selectedMember.userId}
+                  name={selectedMember.fullName}
+                  avatarUrl={selectedMember.avatarUrl}
+                  size="xl"
+                  className="ring-4 ring-emerald-50 shadow-sm"
+                />
+                <div className="space-y-1">
+                  <DialogTitle className="text-xl font-bold text-foreground">
+                    {selectedMember.fullName}
+                  </DialogTitle>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    {selectedMember.nickname && (
+                      <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200 font-semibold">
+                        {selectedMember.nickname}
                       </Badge>
-                    </div>
-                    <p
-                      className={cn(
-                        "text-base font-bold tabular-nums shrink-0",
-                        entry.status === "REJECTED"
-                          ? "line-through text-muted-foreground"
-                          : entry.amount >= 0
-                            ? "text-emerald-700"
-                            : "text-rose-600"
-                      )}
+                    )}
+                    <Badge
+                      variant={
+                        selectedMember.role === "OWNER" ? "default" : "secondary"
+                      }
+                      className="font-semibold"
                     >
-                      {entry.amount >= 0 ? "+" : ""}
-                      {formatVND(entry.amount)}
-                    </p>
+                      {ROLE_LABELS[selectedMember.role]}
+                    </Badge>
                   </div>
-
-                  {entry.receipt_url && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenReceipt(entry.receipt_url!)}
-                      className="h-8 text-xs bg-card"
-                    >
-                      <FileImage className="size-3.5" />
-                      Xem ảnh chuyển khoản
-                    </Button>
-                  )}
                 </div>
-              ))
-            )}
-          </div>
+                {selectedMember.bio && (
+                  <p className="text-sm text-muted-foreground italic max-w-sm leading-relaxed">
+                    &ldquo;{selectedMember.bio}&rdquo;
+                  </p>
+                )}
+              </div>
 
-          <DialogFooter>
-            {selectedMember && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setMemberFilter(selectedMember.userId);
-                  setSelectedMember(null);
-                  document
-                    .getElementById("history-section")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-              >
-                Lọc ở danh sách chung
-              </Button>
-            )}
-            <Button type="button" onClick={() => setSelectedMember(null)}>
-              Đóng
-            </Button>
-          </DialogFooter>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3.5 text-center">
+                  <p className="text-[11px] font-medium text-emerald-800">
+                    Đã góp trong quỹ này
+                  </p>
+                  <p className="text-lg font-bold text-emerald-950 tabular-nums">
+                    {formatVND(selectedMember.verifiedTotal)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-center">
+                  <p className="text-[11px] font-medium text-slate-600">
+                    Tỷ trọng đóng góp
+                  </p>
+                  <p className="text-lg font-bold text-slate-900 tabular-nums">
+                    {selectedMemberShare}%
+                  </p>
+                </div>
+              </div>
+
+              {selectedMemberStats && (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Huy hiệu trong quỹ
+                  </p>
+                  <BadgeList
+                    badges={selectedMemberStats.badges}
+                    emptyText="Chưa có huy hiệu nào trong quỹ này."
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2.5 pt-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Các lần đóng góp đã xác nhận (
+                  {selectedMemberVerifiedEntries.length})
+                </p>
+
+                {selectedMemberVerifiedEntries.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground rounded-xl border border-dashed border-border">
+                    {selectedMember.fullName} chưa có khoản đóng góp nào được
+                    xác nhận.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {selectedMemberVerifiedEntries.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="rounded-xl border border-border bg-muted/20 p-3 space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-0.5 min-w-0">
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {formatDateVN(
+                                String(entry.transaction_date).slice(0, 10)
+                              )}
+                            </p>
+                            {entry.note && (
+                              <p className="text-sm font-medium text-foreground">
+                                {entry.note}
+                              </p>
+                            )}
+                          </div>
+                          <p
+                            className={cn(
+                              "text-sm sm:text-base font-bold tabular-nums shrink-0",
+                              entry.amount >= 0
+                                ? "text-emerald-700"
+                                : "text-rose-600"
+                            )}
+                          >
+                            {entry.amount >= 0 ? "+" : ""}
+                            {formatVND(entry.amount)}
+                          </p>
+                        </div>
+
+                        {entry.receipt_url && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenReceipt(entry.receipt_url!)}
+                            className="h-7 text-xs bg-card"
+                          >
+                            <FileImage className="size-3.5" />
+                            Xem ảnh chuyển khoản
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setMemberFilter(selectedMember.userId);
+                    setSelectedMember(null);
+                    document
+                      .getElementById("history-section")
+                      ?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  Lọc ở danh sách chung
+                </Button>
+                <Button type="button" onClick={() => setSelectedMember(null)}>
+                  Đóng
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

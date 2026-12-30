@@ -16,6 +16,7 @@ import {
 } from "@/lib/finance/goalHelpers";
 import {
   type ContributionPhaseRow,
+  type EntryReactionRow,
   type GoalMemberRole,
   type GoalRow,
   type LedgerEntryRow,
@@ -23,9 +24,10 @@ import {
 } from "@/types/database";
 import { isSupabaseConfigured } from "@/utils/supabase/env";
 import { createClient } from "@/utils/supabase/server";
+import { syncGoogleAvatarIfMissing } from "@/utils/supabase/syncAvatar";
 
 export const metadata: Metadata = {
-  title: "Chi tiết quỹ — GopChung",
+  title: "Chi tiết quỹ",
 };
 
 function GoalDetailSkeleton() {
@@ -133,9 +135,19 @@ async function GoalDetailContent({
   if (userIds.length > 0) {
     const { data: profileData } = await supabase
       .from("profiles")
-      .select("id, full_name, avatar_url")
+      .select("id, full_name, avatar_url, nickname, bio")
       .in("id", userIds);
     profiles = (profileData ?? []) as ProfileRow[];
+  }
+
+  let reactions: EntryReactionRow[] = [];
+  const entryIds = entries.map((e) => e.id);
+  if (entryIds.length > 0) {
+    const { data: reactionData } = await supabase
+      .from("entry_reactions")
+      .select("id, entry_id, user_id, emoji")
+      .in("entry_id", entryIds);
+    reactions = (reactionData ?? []) as EntryReactionRow[];
   }
 
   const profileMap = new Map<string, ProfileRow>();
@@ -143,7 +155,18 @@ async function GoalDetailContent({
     profileMap.set(p.id, p);
   }
 
+  const mySyncedAvatar = await syncGoogleAvatarIfMissing(
+    supabase,
+    user,
+    profileMap.get(user.id)?.avatar_url
+  );
+  if (mySyncedAvatar && profileMap.has(user.id)) {
+    const me = profileMap.get(user.id)!;
+    profileMap.set(user.id, { ...me, avatar_url: mySyncedAvatar });
+  }
+
   const memberNames: Record<string, string> = {};
+  const memberAvatars: Record<string, string | null> = {};
   for (const uid of userIds) {
     const p = profileMap.get(uid);
     const fallbackName =
@@ -154,6 +177,7 @@ async function GoalDetailContent({
           "Bạn"
         : `Thành viên (${uid.slice(0, 6)})`;
     memberNames[uid] = p?.full_name?.trim() || fallbackName;
+    memberAvatars[uid] = p?.avatar_url ?? (uid === user.id ? mySyncedAvatar : null);
   }
 
   const verifiedBalance = computeVerifiedBalance(entries);
@@ -178,11 +202,14 @@ async function GoalDetailContent({
             )
           : 0;
 
+      const profile = profileMap.get(m.user_id);
       return {
         userId: m.user_id,
         role: m.role as GoalMemberRole,
         fullName: memberNames[m.user_id] ?? "Thành viên",
-        avatarUrl: profileMap.get(m.user_id)?.avatar_url ?? null,
+        avatarUrl: memberAvatars[m.user_id] ?? null,
+        nickname: profile?.nickname?.trim() || null,
+        bio: profile?.bio?.trim() || null,
         verifiedTotal: verifiedByMember[m.user_id] ?? 0,
         monthlyTarget: activeMonthly > 0 ? activeMonthly : fallbackMonthly,
       };
@@ -201,7 +228,11 @@ async function GoalDetailContent({
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <AppNav displayName={displayName} />
+      <AppNav
+        userId={user.id}
+        displayName={displayName}
+        avatarUrl={memberAvatars[user.id] ?? null}
+      />
 
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-4">
         <div className="space-y-2.5">
@@ -227,6 +258,8 @@ async function GoalDetailContent({
           entries={entries}
           members={members}
           memberNames={memberNames}
+          memberAvatars={memberAvatars}
+          initialReactions={reactions}
         />
       </main>
     </div>

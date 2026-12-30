@@ -17,6 +17,7 @@ import type {
 } from "@/types/database";
 import { isSupabaseConfigured } from "@/utils/supabase/env";
 import { createClient } from "@/utils/supabase/server";
+import { syncGoogleAvatarIfMissing } from "@/utils/supabase/syncAvatar";
 
 export const metadata: Metadata = {
   title: "Quỹ gia đình",
@@ -53,9 +54,15 @@ async function DashboardContent() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name")
+    .select("full_name, avatar_url")
     .eq("id", user.id)
     .maybeSingle();
+
+  const avatarUrl = await syncGoogleAvatarIfMissing(
+    supabase,
+    user,
+    profile?.avatar_url
+  );
 
   const displayName =
     (typeof profile?.full_name === "string" && profile.full_name.trim()) ||
@@ -136,7 +143,7 @@ async function DashboardContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <AppNav displayName={displayName} />
+      <AppNav userId={user.id} displayName={displayName} avatarUrl={avatarUrl} />
 
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-6">
         <section className="space-y-4">
