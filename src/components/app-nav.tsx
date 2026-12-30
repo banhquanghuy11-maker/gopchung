@@ -48,7 +48,7 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md pt-safe">
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur-md pt-safe">
         <div className="mx-auto flex h-14 sm:h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-6 min-w-0">
             <BrandLogo href="/dashboard" />
@@ -64,14 +64,20 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors",
+                      "relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm transition-colors",
                       active
-                        ? "bg-primary/12 text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        ? "bg-muted text-primary font-semibold"
+                        : "font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     )}
                   >
                     <Icon className="size-4" />
                     {item.label}
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-3.5 bottom-0.5 h-[2px] rounded-full bg-accent-gold"
+                      />
+                    )}
                   </Link>
                 );
               })}
@@ -88,10 +94,10 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
               href="/profile"
               title="Tài khoản của tôi"
               className={cn(
-                "hidden md:inline-flex items-center gap-2 rounded-full border p-1 pr-3 text-sm font-semibold transition-colors",
+                "hidden md:inline-flex items-center gap-2 rounded-xl border p-1 pr-3 text-sm font-medium transition-colors",
                 isProfileActive
-                  ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border bg-card text-foreground hover:bg-muted/70"
+                  ? "border-primary/40 bg-muted text-primary font-semibold"
+                  : "border-border bg-card text-foreground hover:bg-muted"
               )}
             >
               <UserAvatar

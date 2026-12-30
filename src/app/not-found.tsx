@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 export default function NotFound() {
   return (
     <div className="min-h-dvh flex flex-col bg-background">
-      <header className="border-b border-border/80 bg-background/90">
-        <div className="mx-auto flex h-16 max-w-4xl items-center px-4 sm:px-6">
+      <header className="border-b border-border/80 bg-background/85 backdrop-blur-md pt-safe">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-4xl items-center px-4 sm:px-6">
           <BrandLogo />
         </div>
       </header>

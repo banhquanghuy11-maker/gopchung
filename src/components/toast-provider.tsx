@@ -84,21 +84,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={item.id}
             role={item.type === "error" ? "alert" : "status"}
             className={cn(
-              "pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md animate-in fade-in slide-in-from-top-2 sm:slide-in-from-bottom-2 duration-200",
-              item.type === "success" &&
-                "border-emerald-200 bg-emerald-50/95 text-emerald-950",
-              item.type === "error" &&
-                "border-rose-200 bg-rose-50/95 text-rose-950",
-              item.type === "info" &&
-                "border-border bg-card/95 text-foreground"
+              "relative overflow-hidden pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-2xl border border-border bg-card/95 px-4 pl-4.5 py-3 text-sm font-medium text-foreground shadow-[0_10px_28px_-12px_rgba(22,22,20,0.18)] backdrop-blur-md animate-in fade-in slide-in-from-top-2 sm:slide-in-from-bottom-2 duration-200"
             )}
           >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute inset-y-0 left-0 w-[2px]",
+                item.type === "success" && "bg-primary",
+                item.type === "error" && "bg-destructive",
+                item.type === "info" && "bg-accent-gold"
+              )}
+            />
             {item.type === "success" ? (
-              <CheckCircle2 className="size-5 shrink-0 text-emerald-600 mt-0.5" />
+              <CheckCircle2 className="size-5 shrink-0 text-primary mt-0.5" />
             ) : item.type === "error" ? (
-              <AlertCircle className="size-5 shrink-0 text-rose-600 mt-0.5" />
+              <AlertCircle className="size-5 shrink-0 text-destructive mt-0.5" />
             ) : (
-              <Info className="size-5 shrink-0 text-primary mt-0.5" />
+              <Info className="size-5 shrink-0 text-accent-gold mt-0.5" />
             )}
             <span className="flex-1 leading-snug">{item.message}</span>
             <button

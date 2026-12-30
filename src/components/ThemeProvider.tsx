@@ -114,14 +114,14 @@ export function ThemeToggleButton({ className }: { className?: string }) {
         isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"
       }
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted/80",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-muted",
         className
       )}
     >
       {isDark ? (
-        <Sun className="size-4 text-amber-400" />
+        <Sun className="size-4 text-accent-gold" />
       ) : (
-        <Moon className="size-4 text-slate-600" />
+        <Moon className="size-4 text-muted-foreground" />
       )}
     </button>
   );

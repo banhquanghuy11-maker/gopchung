@@ -44,7 +44,7 @@ export function SignOutButton({
       onClick={handleSignOut}
       aria-label="Đăng xuất"
       className={cn(
-        "h-9 bg-card text-sm font-medium px-2.5 sm:px-3",
+        "h-9 rounded-xl bg-card text-sm font-medium px-2.5 sm:px-3",
         className
       )}
     >

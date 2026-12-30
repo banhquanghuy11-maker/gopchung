@@ -61,23 +61,27 @@ export function PushPromptBanner({
       aria-label="Đề xuất bật thông báo đẩy"
       className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 inset-x-3 md:left-auto md:right-5 md:max-w-sm z-40 animate-in fade-in slide-in-from-bottom-3 duration-300"
     >
-      <div className="relative rounded-2xl border border-emerald-200/90 dark:border-emerald-800/80 bg-card/95 backdrop-blur-md shadow-2xl p-4 space-y-3">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card/95 backdrop-blur-md shadow-[0_12px_32px_-12px_rgba(22,22,20,0.18)] p-4 pl-5 space-y-3">
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 w-[2px] bg-accent-gold"
+        />
         <button
           type="button"
           onClick={onDismissFor3Days}
           aria-label="Đóng đề xuất thông báo"
           title="Để sau (3 ngày)"
-          className="absolute top-2.5 right-2.5 flex size-9 sm:size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          className="absolute top-2.5 right-2.5 flex size-9 sm:size-7 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         >
           <X className="size-4" />
         </button>
 
         <div className="flex items-start gap-3 pr-8 sm:pr-6">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-primary">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-muted text-primary">
             <BellRing className="size-5" />
           </span>
           <div className="space-y-1 min-w-0">
-            <p className="text-sm font-bold text-foreground leading-snug">
+            <p className="font-display text-[15px] font-semibold text-foreground leading-snug">
               Bật thông báo quỹ gia đình?
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -93,7 +97,7 @@ export function PushPromptBanner({
             size="sm"
             disabled={enabling}
             onClick={handleEnable}
-            className="h-9 flex-1 rounded-xl font-bold shadow-sm shadow-primary/20"
+            className="h-9 flex-1 rounded-xl font-semibold"
           >
             {enabling ? (
               <>
@@ -110,7 +114,7 @@ export function PushPromptBanner({
             size="sm"
             disabled={enabling}
             onClick={onDismissFor3Days}
-            className="h-9 rounded-xl font-semibold"
+            className="h-9 rounded-xl font-medium"
           >
             Để sau
           </Button>

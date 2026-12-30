@@ -92,7 +92,13 @@ export function Money({
 }) {
   const { hideAmounts } = usePrivacy();
   return (
-    <span className={cn("tabular-nums", className)}>
+    <span
+      className={cn(
+        "tabular-nums transition-[filter] duration-200",
+        hideAmounts && "privacy-blur",
+        className
+      )}
+    >
       {hideAmounts ? MASKED_AMOUNT_TEXT : `${prefix}${formatVND(amount)}${suffix}`}
     </span>
   );
@@ -109,8 +115,8 @@ export function PrivacyToggleButton({ className }: { className?: string }) {
       aria-label={hideAmounts ? "Hiện số tiền" : "Ẩn số tiền"}
       aria-pressed={hideAmounts}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted/80",
-        hideAmounts && "border-primary/40 bg-primary/10 text-primary",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-muted",
+        hideAmounts && "border-accent-gold/60 bg-accent-gold/10 text-primary",
         className
       )}
     >

@@ -76,7 +76,7 @@ function InsightIcon({ kind }: { kind: InsightIconKind }) {
     case "heart":
       return <HeartHandshake className="size-4 text-primary shrink-0" />;
     case "lightbulb":
-      return <Lightbulb className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />;
+      return <Lightbulb className="size-4 text-accent-gold shrink-0" />;
     default:
       return <Sparkles className="size-4 text-primary shrink-0" />;
   }
@@ -160,20 +160,24 @@ export function SavingsInsight({
   return (
     <div
       className={cn(
-        "rounded-xl border border-emerald-200/70 bg-emerald-50/50 dark:border-emerald-900/50 dark:bg-emerald-950/30 px-3.5 py-2.5 flex items-center gap-2.5",
+        "relative overflow-hidden rounded-xl border border-border bg-card/90 pl-4 pr-3 py-2.5 flex items-center gap-2.5",
         className
       )}
     >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 w-[2px] bg-accent-gold"
+      />
       <InsightIcon kind={insight.icon} />
 
       <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="text-xs sm:text-sm font-medium text-emerald-950 dark:text-emerald-100 leading-snug line-clamp-2">
+        <p className="text-xs sm:text-sm font-medium text-foreground leading-snug line-clamp-2">
           {insight.text}
         </p>
 
         {streak >= 2 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 dark:bg-amber-950/70 border border-amber-300/80 dark:border-amber-800/70 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-200 shrink-0">
-            <Flame className="size-3" />
+          <span className="inline-flex items-center gap-1 rounded-md border border-accent-gold/55 bg-accent-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#8A6325] dark:text-accent-gold shrink-0">
+            <Flame className="size-3 text-accent-gold" />
             Nhịp đều {streak} tháng
           </span>
         )}
@@ -184,7 +188,7 @@ export function SavingsInsight({
         onClick={() => setVariantOffset((v) => v + 1)}
         title="Đổi câu khác"
         aria-label="Đổi câu động lực khác"
-        className="flex size-7 shrink-0 items-center justify-center rounded-full text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 transition-colors active:rotate-180"
+        className="flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors active:rotate-180"
       >
         <RefreshCw className="size-3.5" />
       </button>

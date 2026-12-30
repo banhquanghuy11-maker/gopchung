@@ -38,7 +38,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Điều hướng di động"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border/80 bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-8px_rgba(15,23,42,0.12)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border/80 bg-background/88 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_12px_rgba(22,22,20,0.04)]"
     >
       <div className="grid grid-cols-3 h-16">
         {MOBILE_NAV_ITEMS.map((item) => {
@@ -50,20 +50,19 @@ export function MobileBottomNav() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:scale-95",
+                "relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] transition-colors active:scale-95",
                 active
-                  ? "text-primary font-bold"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "text-primary font-semibold"
+                  : "text-muted-foreground font-medium hover:text-foreground"
               )}
             >
-              <span
-                className={cn(
-                  "flex h-7 w-14 items-center justify-center rounded-full transition-colors",
-                  active ? "bg-primary/14" : "bg-transparent"
-                )}
-              >
-                <Icon className="size-5" />
-              </span>
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-1/2 h-[2px] w-8 -translate-x-1/2 rounded-b-full bg-accent-gold"
+                />
+              )}
+              <Icon className="size-5" strokeWidth={active ? 2.1 : 1.75} />
               <span className="leading-none">{item.label}</span>
             </Link>
           );

@@ -44,8 +44,8 @@ export function HelpMenuButton({ className }: { className?: string }) {
         aria-label="Hướng dẫn & Cài app"
         aria-expanded={open}
         className={cn(
-          "inline-flex size-8 sm:size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted/80",
-          open && "border-primary/40 bg-primary/10 text-primary",
+          "inline-flex size-8 sm:size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:bg-muted",
+          open && "border-primary/40 bg-muted text-primary",
           className
         )}
       >
@@ -56,7 +56,7 @@ export function HelpMenuButton({ className }: { className?: string }) {
         <div
           role="menu"
           aria-label="Hướng dẫn & Cài đặt ứng dụng"
-          className="fixed sm:absolute right-3 sm:right-0 top-[68px] sm:top-11 z-50 w-[calc(100vw-24px)] sm:w-64 max-w-xs rounded-2xl border border-border bg-card shadow-xl p-1.5"
+          className="fixed sm:absolute right-3 sm:right-0 top-[68px] sm:top-11 z-50 w-[calc(100vw-24px)] sm:w-64 max-w-xs rounded-2xl border border-border bg-card shadow-[0_12px_32px_-12px_rgba(22,22,20,0.16)] p-1.5"
         >
           <button
             type="button"

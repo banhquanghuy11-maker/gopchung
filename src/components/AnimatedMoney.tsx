@@ -68,7 +68,13 @@ export function AnimatedMoney({
   }, [safeTarget, durationMs, hideAmounts]);
 
   return (
-    <span className={cn("tabular-nums", className)}>
+    <span
+      className={cn(
+        "tabular-nums transition-[filter] duration-200",
+        hideAmounts && "privacy-blur",
+        className
+      )}
+    >
       {hideAmounts
         ? MASKED_AMOUNT_TEXT
         : `${prefix}${formatVND(displayValue)}${suffix}`}

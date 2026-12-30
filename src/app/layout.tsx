@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, Fraunces, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/toast-provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
@@ -28,6 +28,12 @@ const SOFTWARE_JSON_LD = JSON.stringify({
     name: CREATOR.name,
     url: CREATOR.socials.github,
   },
+});
+
+const fraunces = Fraunces({
+  variable: "--font-display",
+  subsets: ["latin", "vietnamese"],
+  display: "swap",
 });
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -109,7 +115,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#047857",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAF8F4" },
+    { media: "(prefers-color-scheme: dark)", color: "#111110" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -120,7 +129,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="vi"
       suppressHydrationWarning
-      className={`${beVietnamPro.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${beVietnamPro.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         <script
