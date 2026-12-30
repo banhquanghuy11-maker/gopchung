@@ -1,0 +1,222 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Loader2,
+  UserPlus,
+} from "lucide-react";
+import { signUpAction, type AuthActionState } from "@/app/auth/actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+
+const INITIAL_STATE: AuthActionState = { status: "idle" };
+
+interface RegisterFormProps {
+  supabaseConfigured: boolean;
+}
+
+export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
+  const [state, formAction, isPending] = React.useActionState(
+    signUpAction,
+    INITIAL_STATE
+  );
+  const [showPassword, setShowPassword] = React.useState(false);
+
+  if (state.status === "success") {
+    return (
+      <Card className="shadow-sm border-primary/25">
+        <CardContent className="p-6 text-center space-y-4">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <CheckCircle2 className="size-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-lg font-bold text-foreground">
+              Kiểm tra hộp thư của bạn
+            </h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {state.message}
+            </p>
+          </div>
+          <Link
+            href="/login"
+            className={cn(
+              buttonVariants({ variant: "default" }),
+              "w-full h-10 font-semibold"
+            )}
+          >
+            Đi đến trang Đăng nhập
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="shadow-sm">
+      <CardContent className="p-5 sm:p-6 space-y-5">
+        {!supabaseConfigured && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1 leading-relaxed">
+            <p className="font-semibold flex items-center gap-1.5">
+              <AlertCircle className="size-4 text-amber-600 shrink-0" />
+              Chưa kết nối Supabase
+            </p>
+            <p>
+              Hãy sao chép <code className="font-mono font-semibold">.env.local.example</code>{" "}
+              thành <code className="font-mono font-semibold">.env.local</code> rồi điền{" "}
+              <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> và{" "}
+              <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> để kích hoạt đăng ký.
+            </p>
+          </div>
+        )}
+
+        {state.status === "error" && state.message && (
+          <div
+            role="alert"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs sm:text-sm text-destructive flex items-start gap-2"
+          >
+            <AlertCircle className="size-4 shrink-0 mt-0.5" />
+            <span>{state.message}</span>
+          </div>
+        )}
+
+        <form action={formAction} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-name" className="text-xs font-semibold">
+              Tên hiển thị
+            </Label>
+            <Input
+              id="reg-name"
+              name="fullName"
+              type="text"
+              autoComplete="name"
+              required
+              placeholder="Ví dụ: Minh Anh"
+              className="h-10"
+              aria-invalid={Boolean(state.fieldErrors?.fullName)}
+            />
+            {state.fieldErrors?.fullName && (
+              <p className="text-xs text-destructive">
+                {state.fieldErrors.fullName}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-email" className="text-xs font-semibold">
+              Email
+            </Label>
+            <Input
+              id="reg-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="ban@example.com"
+              className="h-10"
+              aria-invalid={Boolean(state.fieldErrors?.email)}
+            />
+            {state.fieldErrors?.email && (
+              <p className="text-xs text-destructive">
+                {state.fieldErrors.email}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-password" className="text-xs font-semibold">
+              Mật khẩu
+            </Label>
+            <div className="relative">
+              <Input
+                id="reg-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={6}
+                placeholder="Tối thiểu 6 ký tự"
+                className="h-10 pr-10"
+                aria-invalid={Boolean(state.fieldErrors?.password)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </button>
+            </div>
+            {state.fieldErrors?.password && (
+              <p className="text-xs text-destructive">
+                {state.fieldErrors.password}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-confirm" className="text-xs font-semibold">
+              Xác nhận mật khẩu
+            </Label>
+            <Input
+              id="reg-confirm"
+              name="confirmPassword"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              minLength={6}
+              placeholder="Nhập lại mật khẩu"
+              className="h-10"
+              aria-invalid={Boolean(state.fieldErrors?.confirmPassword)}
+            />
+            {state.fieldErrors?.confirmPassword && (
+              <p className="text-xs text-destructive">
+                {state.fieldErrors.confirmPassword}
+              </p>
+            )}
+          </div>
+
+          <Button
+            type="submit"
+            disabled={isPending}
+            className="w-full h-10 font-semibold shadow-sm shadow-primary/20"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Đang tạo tài khoản...
+              </>
+            ) : (
+              <>
+                <UserPlus className="size-4" />
+                Tạo tài khoản
+              </>
+            )}
+          </Button>
+        </form>
+
+        <p className="text-center text-xs sm:text-sm text-muted-foreground">
+          Đã có tài khoản?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-primary hover:underline underline-offset-4"
+          >
+            Đăng nhập ngay
+          </Link>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}

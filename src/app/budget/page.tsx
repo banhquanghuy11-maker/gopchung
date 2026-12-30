@@ -1,0 +1,192 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { AppNav } from "@/components/app-nav";
+import { SimpleBudgetView } from "@/components/budget/simple-budget-view";
+import { calculateDailyBudget } from "@/lib/finance/calculateDailyBudget";
+import {
+  getActiveCommitmentForMonth,
+  getMonthDateBounds,
+  toMonthYear,
+} from "@/lib/finance/goalHelpers";
+import type {
+  ContributionPhaseRow,
+  DailyExpenseRow,
+  GoalRow,
+  PersonalBudgetRow,
+} from "@/types/database";
+import { isSupabaseConfigured } from "@/utils/supabase/env";
+import { createClient } from "@/utils/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Chi tiêu của tôi — GopChung",
+};
+
+function BudgetSkeleton() {
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      <div className="h-16 border-b border-border bg-background/80" />
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
+        <div className="h-44 rounded-2xl bg-muted/60" />
+        <div className="h-48 rounded-2xl bg-muted/60" />
+        <div className="h-56 rounded-2xl bg-muted/60" />
+      </main>
+    </div>
+  );
+}
+
+async function BudgetContent() {
+  if (!isSupabaseConfigured()) {
+    redirect("/login");
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login?next=/budget");
+  }
+
+  const now = new Date();
+  const currentMonthYear = toMonthYear(now);
+  const { start, endExclusive } = getMonthDateBounds(currentMonthYear);
+
+  const [
+    { data: profile },
+    { data: budgetRow },
+    { data: expenseRows },
+    { data: memberships },
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("personal_budgets")
+      .select("id, user_id, month_year, monthly_income, fixed_expenses")
+      .eq("user_id", user.id)
+      .eq("month_year", currentMonthYear)
+      .maybeSingle(),
+    supabase
+      .from("daily_expenses")
+      .select("id, user_id, amount, category, note, spent_at")
+      .eq("user_id", user.id)
+      .gte("spent_at", start)
+      .lt("spent_at", endExclusive)
+      .order("spent_at", { ascending: false }),
+    supabase
+      .from("goal_members")
+      .select("goal_id")
+      .eq("user_id", user.id),
+  ]);
+
+  const goalIds = (memberships ?? []).map((m) => m.goal_id);
+  let totalGoalCommitments = 0;
+  let firstGoalId: string | undefined;
+
+  if (goalIds.length > 0) {
+    const [{ data: activeGoals }, { data: myPhases }] = await Promise.all([
+      supabase
+        .from("goals")
+        .select("id, start_date, status")
+        .in("id", goalIds)
+        .eq("status", "ACTIVE"),
+      supabase
+        .from("contribution_phases")
+        .select(
+          "id, goal_id, user_id, label, start_month, end_month, monthly_amount"
+        )
+        .eq("user_id", user.id)
+        .in("goal_id", goalIds),
+    ]);
+
+    const typedGoals = (activeGoals ?? []) as Array<
+      Pick<GoalRow, "id" | "start_date" | "status">
+    >;
+    const typedPhases = (myPhases ?? []) as ContributionPhaseRow[];
+    firstGoalId = typedGoals[0]?.id;
+
+    for (const goal of typedGoals) {
+      const phasesForGoal = typedPhases.filter((p) => p.goal_id === goal.id);
+      const activeMonthly = getActiveCommitmentForMonth(
+        phasesForGoal,
+        goal.start_date,
+        currentMonthYear
+      );
+      const fallbackMonthly =
+        phasesForGoal.length > 0
+          ? Number(
+              (
+                phasesForGoal.find((p) => p.end_month === null) ??
+                phasesForGoal[0]
+              ).monthly_amount
+            )
+          : 0;
+      totalGoalCommitments += activeMonthly > 0 ? activeMonthly : fallbackMonthly;
+    }
+  }
+
+  const budget = budgetRow as PersonalBudgetRow | null;
+  const monthlyIncome = Number(budget?.monthly_income ?? 0);
+  const fixedExpenses = Number(budget?.fixed_expenses ?? 0);
+
+  const expenses = ((expenseRows ?? []) as DailyExpenseRow[]).map((e) => ({
+    ...e,
+    amount: Number(e.amount),
+  }));
+  const spentThisMonth = expenses.reduce((sum, e) => sum + e.amount, 0);
+
+  const budgetResult = calculateDailyBudget({
+    monthlyIncome,
+    fixedExpenses,
+    goalCommitments: totalGoalCommitments,
+    spentThisMonth,
+    today: now,
+  });
+
+  const displayName =
+    (typeof profile?.full_name === "string" && profile.full_name.trim()) ||
+    (typeof user.user_metadata?.full_name === "string" &&
+      user.user_metadata.full_name.trim()) ||
+    user.email ||
+    "Bạn";
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background">
+      <AppNav displayName={displayName} />
+
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-5">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Chi tiêu của tôi
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Tính gọn xem hôm nay bạn còn tiêu được bao nhiêu mỗi ngày.
+          </p>
+        </div>
+
+        <SimpleBudgetView
+          monthYear={currentMonthYear}
+          initialIncome={monthlyIncome}
+          initialFixed={fixedExpenses}
+          goalCommitments={totalGoalCommitments}
+          spentThisMonth={spentThisMonth}
+          expenses={expenses}
+          budgetResult={budgetResult}
+          firstGoalId={firstGoalId}
+        />
+      </main>
+    </div>
+  );
+}
+
+export default function BudgetPage() {
+  return (
+    <Suspense fallback={<BudgetSkeleton />}>
+      <BudgetContent />
+    </Suspense>
+  );
+}

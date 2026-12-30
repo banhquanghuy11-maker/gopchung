@@ -1,0 +1,843 @@
+"use server";
+
+import crypto from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/utils/supabase/server";
+import { isSupabaseConfigured } from "@/utils/supabase/env";
+import {
+  createAdjustmentSchema,
+  createGoalSchema,
+  createLedgerEntrySchema,
+  isValidReceiptPath,
+  joinGoalSchema,
+  reviewLedgerEntrySchema,
+  savePhaseSchema,
+  simpleMonthlyTargetSchema,
+  updateMemberRoleSchema,
+} from "@/lib/phase2/schemas";
+import { toISODateLocal } from "@/lib/finance/goalHelpers";
+import {
+  extractFieldErrors,
+  mapDatabaseError,
+  type ActionResult,
+} from "@/lib/phase2/errors";
+
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function generateInviteCode(length = 8): string {
+  const bytes = crypto.randomBytes(length);
+  let code = "";
+  for (let i = 0; i < length; i++) {
+    code += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+  }
+  return code;
+}
+
+async function requireAuthenticatedUser() {
+  if (!isSupabaseConfigured()) {
+    return {
+      error: "Chưa cấu hình kết nối Supabase (.env.local).",
+      supabase: null,
+      user: null,
+    };
+  }
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+      supabase: null,
+      user: null,
+    };
+  }
+
+  return { error: null, supabase, user };
+}
+
+export async function createGoalAction(payload: {
+  name: string;
+  description?: string;
+  targetAmount: number;
+  inflationRate?: number;
+  expectedYieldRate?: number;
+  startDate?: string;
+}): Promise<ActionResult<{ goalId: string }>> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = createGoalSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin quỹ.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const inviteCode = generateInviteCode(8);
+  const startDate = parsed.data.startDate ?? toISODateLocal(new Date());
+
+  const { data: createdGoal, error: goalError } = await supabase
+    .from("goals")
+    .insert({
+      name: parsed.data.name,
+      description: parsed.data.description?.trim() || null,
+      target_amount: parsed.data.targetAmount,
+      inflation_rate: 0,
+      expected_yield_rate: 0,
+      start_date: startDate,
+      invite_code: inviteCode,
+      status: "ACTIVE",
+      created_by: user.id,
+    })
+    .select("id")
+    .single();
+
+  if (goalError || !createdGoal) {
+    return {
+      status: "error",
+      message: mapDatabaseError(goalError, "Không thể tạo quỹ mới."),
+    };
+  }
+
+  // Đảm bảo user có vai trò OWNER trong goal_members (an toàn kể cả khi DB đã có trigger).
+  const { data: existingMember } = await supabase
+    .from("goal_members")
+    .select("goal_id")
+    .eq("goal_id", createdGoal.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!existingMember) {
+    const { error: memberError } = await supabase.from("goal_members").insert({
+      goal_id: createdGoal.id,
+      user_id: user.id,
+      role: "OWNER",
+    });
+
+    if (memberError && memberError.code !== "23505") {
+      return {
+        status: "error",
+        message: mapDatabaseError(
+          memberError,
+          "Đã tạo quỹ nhưng chưa thêm được bạn làm chủ quỹ."
+        ),
+      };
+    }
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Tạo quỹ mới thành công!",
+    data: { goalId: String(createdGoal.id) },
+  };
+}
+
+export async function joinGoalByCodeAction(payload: {
+  code: string;
+}): Promise<ActionResult<{ goalId: string }>> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = joinGoalSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng nhập mã mời hợp lệ.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { data, error } = await auth.supabase.rpc("join_goal_by_code", {
+    p_code: parsed.data.code.trim(),
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(
+        error,
+        "Mã mời không đúng hoặc không thể tham gia quỹ."
+      ),
+    };
+  }
+
+  const goalId =
+    typeof data === "string"
+      ? data
+      : data && typeof data === "object" && "goal_id" in data
+        ? String((data as { goal_id: unknown }).goal_id)
+        : null;
+
+  if (!goalId) {
+    return {
+      status: "error",
+      message: "Mã mời không tồn tại hoặc không còn hiệu lực.",
+    };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Đã tham gia quỹ thành công!",
+    data: { goalId },
+  };
+}
+
+export async function createLedgerEntryAction(payload: {
+  goalId: string;
+  amount: number;
+  type: "DEPOSIT" | "INTEREST" | "WITHDRAWAL";
+  transactionDate: string;
+  note?: string;
+  receiptPath?: string | null;
+  idempotencyKey: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = createLedgerEntrySchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin giao dịch.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, amount, type, transactionDate, note, receiptPath, idempotencyKey } =
+    parsed.data;
+
+  // Kiểm tra quyền thành viên
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return {
+      status: "error",
+      message: "Bạn không thuộc quỹ này.",
+    };
+  }
+
+  if (membership.role === "VIEWER") {
+    return {
+      status: "error",
+      message: "Tài khoản Chỉ xem không thể ghi nhận giao dịch mới.",
+    };
+  }
+
+  // Xác thực đường dẫn ảnh biên lai nếu có
+  const normalizedReceiptPath = receiptPath?.trim() || null;
+  if (
+    normalizedReceiptPath &&
+    !isValidReceiptPath(normalizedReceiptPath, goalId, user.id)
+  ) {
+    return {
+      status: "error",
+      message: "Đường dẫn ảnh biên lai không hợp lệ.",
+    };
+  }
+
+  // WITHDRAWAL lưu số âm để tổng amount VERIFIED phản ánh đúng số dư thực tế
+  const signedAmount =
+    type === "WITHDRAWAL" ? -Math.abs(amount) : Math.abs(amount);
+
+  const { error } = await supabase.from("ledger_entries").insert({
+    goal_id: goalId,
+    user_id: user.id,
+    amount: signedAmount,
+    type,
+    status: "PENDING",
+    receipt_url: normalizedReceiptPath,
+    note: note?.trim() || null,
+    transaction_date: transactionDate,
+    idempotency_key: idempotencyKey,
+  });
+
+  if (error) {
+    // Nếu lỗi không phải trùng idempotency, cố gắng dọn file vừa upload (best-effort)
+    if (normalizedReceiptPath && error.code !== "23505") {
+      await supabase.storage.from("receipts").remove([normalizedReceiptPath]);
+    }
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể ghi nhận giao dịch."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    status: "success",
+    message: "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền.",
+  };
+}
+
+export async function reviewLedgerEntryAction(payload: {
+  goalId: string;
+  entryId: string;
+  decision: "VERIFIED" | "REJECTED";
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = reviewLedgerEntrySchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Yêu cầu duyệt giao dịch không hợp lệ.",
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, entryId, decision } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership || (membership.role !== "OWNER" && membership.role !== "TREASURER")) {
+    return {
+      status: "error",
+      message: "Chỉ Chủ quỹ hoặc Thủ quỹ mới có quyền duyệt giao dịch.",
+    };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("ledger_entries")
+    .update({
+      status: decision,
+      verified_by: user.id,
+      verified_at: new Date().toISOString(),
+    })
+    .eq("id", entryId)
+    .eq("goal_id", goalId)
+    .eq("status", "PENDING")
+    .select("id")
+    .maybeSingle();
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể cập nhật trạng thái giao dịch."),
+    };
+  }
+
+  if (!updated) {
+    return {
+      status: "error",
+      message: "Giao dịch này không còn ở trạng thái Chờ duyệt.",
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    status: "success",
+    message:
+      decision === "VERIFIED"
+        ? "Đã xác nhận nhận được tiền!"
+        : "Đã từ chối khoản này.",
+  };
+}
+
+export async function createAdjustmentEntryAction(payload: {
+  goalId: string;
+  referenceEntryId: string;
+  direction: "ADD" | "SUBTRACT";
+  amount: number;
+  transactionDate: string;
+  note: string;
+  idempotencyKey: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = createAdjustmentSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin bút toán điều chỉnh.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const {
+    goalId,
+    referenceEntryId,
+    direction,
+    amount,
+    transactionDate,
+    note,
+    idempotencyKey,
+  } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership || (membership.role !== "OWNER" && membership.role !== "TREASURER")) {
+    return {
+      status: "error",
+      message: "Chỉ Chủ quỹ hoặc Thủ quỹ mới có thể tạo bút toán điều chỉnh.",
+    };
+  }
+
+  const { data: refEntry } = await supabase
+    .from("ledger_entries")
+    .select("id")
+    .eq("id", referenceEntryId)
+    .eq("goal_id", goalId)
+    .maybeSingle();
+
+  if (!refEntry) {
+    return {
+      status: "error",
+      message: "Không tìm thấy giao dịch gốc cần điều chỉnh.",
+    };
+  }
+
+  const signedAmount =
+    direction === "SUBTRACT" ? -Math.abs(amount) : Math.abs(amount);
+
+  const { error } = await supabase.from("ledger_entries").insert({
+    goal_id: goalId,
+    user_id: user.id,
+    amount: signedAmount,
+    type: "ADJUSTMENT",
+    status: "PENDING",
+    note,
+    transaction_date: transactionDate,
+    reference_entry_id: referenceEntryId,
+    idempotency_key: idempotencyKey,
+  });
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể tạo bút toán điều chỉnh."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    status: "success",
+    message:
+      "Đã tạo bút toán điều chỉnh ở trạng thái Chờ duyệt. Hãy bấm Duyệt để áp dụng vào số dư.",
+  };
+}
+
+export async function getReceiptSignedUrlAction(payload: {
+  goalId: string;
+  receiptPath: string;
+}): Promise<ActionResult<{ signedUrl: string }>> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { goalId, receiptPath } = payload;
+  if (!isValidReceiptPath(receiptPath, goalId)) {
+    return {
+      status: "error",
+      message: "Đường dẫn biên lai không hợp lệ.",
+    };
+  }
+
+  const { data: membership } = await auth.supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", auth.user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return {
+      status: "error",
+      message: "Bạn không có quyền xem biên lai của quỹ này.",
+    };
+  }
+
+  const { data, error } = await auth.supabase.storage
+    .from("receipts")
+    .createSignedUrl(receiptPath, 60);
+
+  if (error || !data?.signedUrl) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể tạo liên kết xem biên lai."),
+    };
+  }
+
+  return {
+    status: "success",
+    data: { signedUrl: data.signedUrl },
+  };
+}
+
+export async function saveSimpleMonthlyTargetAction(payload: {
+  goalId: string;
+  monthlyAmount: number;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = simpleMonthlyTargetSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Số tiền góp dự kiến chưa hợp lệ.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, monthlyAmount } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return { status: "error", message: "Bạn không thuộc quỹ này." };
+  }
+  if (membership.role === "VIEWER") {
+    return {
+      status: "error",
+      message: "Tài khoản Chỉ xem không đặt mức góp dự kiến.",
+    };
+  }
+
+  const { data: existingRows, error: fetchError } = await supabase
+    .from("contribution_phases")
+    .select("id")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .order("start_month", { ascending: true });
+
+  if (fetchError) {
+    return {
+      status: "error",
+      message: mapDatabaseError(fetchError, "Không thể lưu mức góp dự kiến."),
+    };
+  }
+
+  if (existingRows && existingRows.length > 0) {
+    const primaryId = existingRows[0].id;
+    const { error: updateError } = await supabase
+      .from("contribution_phases")
+      .update({
+        label: "Mức góp hằng tháng",
+        start_month: 1,
+        end_month: null,
+        monthly_amount: monthlyAmount,
+      })
+      .eq("id", primaryId)
+      .eq("goal_id", goalId)
+      .eq("user_id", user.id);
+
+    if (updateError) {
+      return {
+        status: "error",
+        message: mapDatabaseError(updateError, "Không thể cập nhật mức góp."),
+      };
+    }
+
+    // Gọn dữ liệu về đúng 1 con số duy nhất nếu trước đó có nhiều dòng cũ
+    if (existingRows.length > 1) {
+      const extraIds = existingRows.slice(1).map((r) => r.id);
+      await supabase
+        .from("contribution_phases")
+        .delete()
+        .in("id", extraIds)
+        .eq("user_id", user.id);
+    }
+  } else {
+    const { error: insertError } = await supabase
+      .from("contribution_phases")
+      .insert({
+        goal_id: goalId,
+        user_id: user.id,
+        label: "Mức góp hằng tháng",
+        start_month: 1,
+        end_month: null,
+        monthly_amount: monthlyAmount,
+      });
+
+    if (insertError) {
+      return {
+        status: "error",
+        message: mapDatabaseError(insertError, "Không thể lưu mức góp dự kiến."),
+      };
+    }
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Đã cập nhật mức góp dự kiến mỗi tháng!",
+  };
+}
+
+export async function savePhaseAction(payload: {
+  id?: string;
+  goalId: string;
+  label?: string;
+  startMonth: number;
+  endMonth: number | null;
+  monthlyAmount: number;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = savePhaseSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin giai đoạn.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { id, goalId, label, startMonth, endMonth, monthlyAmount } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return {
+      status: "error",
+      message: "Bạn không thuộc quỹ này.",
+    };
+  }
+
+  if (membership.role === "VIEWER") {
+    return {
+      status: "error",
+      message: "Tài khoản Chỉ xem không thể chỉnh cam kết đóng góp.",
+    };
+  }
+
+  if (id) {
+    const { data: updated, error } = await supabase
+      .from("contribution_phases")
+      .update({
+        label: label?.trim() || null,
+        start_month: startMonth,
+        end_month: endMonth,
+        monthly_amount: monthlyAmount,
+      })
+      .eq("id", id)
+      .eq("goal_id", goalId)
+      .eq("user_id", user.id)
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      return {
+        status: "error",
+        message: mapDatabaseError(error, "Không thể cập nhật giai đoạn."),
+      };
+    }
+    if (!updated) {
+      return {
+        status: "error",
+        message: "Không tìm thấy giai đoạn của bạn để cập nhật.",
+      };
+    }
+  } else {
+    const { error } = await supabase.from("contribution_phases").insert({
+      goal_id: goalId,
+      user_id: user.id,
+      label: label?.trim() || null,
+      start_month: startMonth,
+      end_month: endMonth,
+      monthly_amount: monthlyAmount,
+    });
+
+    if (error) {
+      return {
+        status: "error",
+        message: mapDatabaseError(error, "Không thể thêm giai đoạn mới."),
+      };
+    }
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: id ? "Đã cập nhật giai đoạn cam kết." : "Đã thêm giai đoạn cam kết.",
+  };
+}
+
+export async function deletePhaseAction(payload: {
+  goalId: string;
+  phaseId: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { goalId, phaseId } = payload;
+  const { error } = await auth.supabase
+    .from("contribution_phases")
+    .delete()
+    .eq("id", phaseId)
+    .eq("goal_id", goalId)
+    .eq("user_id", auth.user.id);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể xóa giai đoạn."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Đã xóa giai đoạn cam kết.",
+  };
+}
+
+export async function updateMemberRoleAction(payload: {
+  goalId: string;
+  targetUserId: string;
+  role: "TREASURER" | "MEMBER" | "VIEWER";
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = updateMemberRoleSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Thông tin phân quyền không hợp lệ.",
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, targetUserId, role } = parsed.data;
+
+  if (targetUserId === user.id) {
+    return {
+      status: "error",
+      message: "Chủ quỹ không thể tự hạ vai trò của chính mình.",
+    };
+  }
+
+  const { data: caller } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!caller || caller.role !== "OWNER") {
+    return {
+      status: "error",
+      message: "Chỉ Chủ quỹ mới có quyền thay đổi vai trò thành viên.",
+    };
+  }
+
+  const { data: target } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", targetUserId)
+    .maybeSingle();
+
+  if (!target) {
+    return {
+      status: "error",
+      message: "Không tìm thấy thành viên trong quỹ.",
+    };
+  }
+
+  if (target.role === "OWNER") {
+    return {
+      status: "error",
+      message: "Không thể thay đổi vai trò của Chủ quỹ khác.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("goal_members")
+    .update({ role })
+    .eq("goal_id", goalId)
+    .eq("user_id", targetUserId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể cập nhật vai trò."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+
+  return {
+    status: "success",
+    message: "Đã cập nhật vai trò thành viên.",
+  };
+}

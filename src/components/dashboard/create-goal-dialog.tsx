@@ -1,0 +1,212 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Loader2, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { MoneyInput } from "@/components/money-input";
+import { useToast } from "@/components/toast-provider";
+import { createGoalAction } from "@/app/goals/actions";
+
+const TARGET_CHIPS = [
+  { label: "300 tr", value: 300_000_000 },
+  { label: "500 tr", value: 500_000_000 },
+  { label: "1 tỷ", value: 1_000_000_000 },
+  { label: "1,5 tỷ", value: 1_500_000_000 },
+];
+
+export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [open, setOpen] = React.useState(false);
+  const [name, setName] = React.useState("");
+  const [targetAmount, setTargetAmount] = React.useState(1_000_000_000);
+  const [description, setDescription] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
+    {}
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMessage(null);
+    setFieldErrors({});
+
+    const result = await createGoalAction({
+      name,
+      targetAmount,
+      description,
+      inflationRate: 0,
+      expectedYieldRate: 0,
+    });
+
+    setSubmitting(false);
+
+    if (result.status === "error") {
+      const msg = result.message ?? "Không thể tạo quỹ mới.";
+      setErrorMessage(msg);
+      setFieldErrors(result.fieldErrors ?? {});
+      toast.error(msg);
+      return;
+    }
+
+    toast.success("Đã tạo quỹ gia đình mới!");
+    setOpen(false);
+    setName("");
+    setTargetAmount(1_000_000_000);
+    setDescription("");
+    if (result.data?.goalId) {
+      router.push(`/goals/${result.data.goalId}`);
+    } else {
+      router.refresh();
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) {
+          setErrorMessage(null);
+          setFieldErrors({});
+        }
+      }}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            size="lg"
+            className={
+              fullWidth
+                ? "w-full h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+                : "h-12 px-5 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+            }
+          />
+        }
+      >
+        <Plus className="size-5" />
+        Tạo quỹ mới
+      </DialogTrigger>
+
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-lg">Tạo quỹ gia đình mới</DialogTitle>
+          <DialogDescription>
+            Chỉ cần 3 thông tin đơn giản là xong. Tạo xong sẽ có mã mời để gửi
+            người nhà.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {errorMessage && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive flex items-start gap-2">
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="goal-name" className="text-sm font-semibold">
+              Tên quỹ *
+            </Label>
+            <Input
+              id="goal-name"
+              required
+              placeholder="Ví dụ: Xây nhà cho ba mẹ"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="h-11 text-base"
+            />
+            {fieldErrors.name && (
+              <p className="text-xs text-destructive">{fieldErrors.name}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="goal-target" className="text-sm font-semibold">
+              Số tiền mục tiêu (VNĐ) *
+            </Label>
+            <MoneyInput
+              id="goal-target"
+              value={targetAmount}
+              onChange={setTargetAmount}
+              placeholder="1.000.000.000"
+              preset="goal"
+              className="h-11 text-base font-bold"
+            />
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {TARGET_CHIPS.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setTargetAmount(chip.value)}
+                  className="h-7 rounded-full border border-border bg-muted/50 px-3 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+            {fieldErrors.targetAmount && (
+              <p className="text-xs text-destructive">
+                {fieldErrors.targetAmount}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="goal-desc" className="text-sm font-semibold">
+              Mô tả ngắn (không bắt buộc)
+            </Label>
+            <Input
+              id="goal-desc"
+              placeholder="Ví dụ: 3 chị em cùng gom xây nhà ở quê"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="h-11 text-sm"
+            />
+          </div>
+
+          <DialogFooter className="pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={submitting}
+              className="h-11"
+            >
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="h-11 px-6 text-base font-bold"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Đang tạo...
+                </>
+              ) : (
+                "Tạo quỹ"
+              )}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
