@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Copy,
+  Download,
   FileImage,
   Loader2,
   Pencil,
@@ -48,6 +49,7 @@ import {
   formatSimpleDuration,
 } from "@/lib/finance/simpleGoal";
 import { formatDateVN, formatVND } from "@/lib/format";
+import { buildExportFilename, buildLedgerCsv } from "@/lib/exportCsv";
 import {
   ALLOWED_RECEIPT_MIME_TYPES,
   MAX_RECEIPT_SIZE_BYTES,
@@ -411,6 +413,24 @@ export function SimpleGoalView({
     router.refresh();
   };
 
+  const handleExportCsv = () => {
+    if (filteredEntries.length === 0) {
+      return;
+    }
+    const csvContent = buildLedgerCsv(filteredEntries, memberNames);
+    const filename = buildExportFilename(goal.name, toISODateLocal(new Date()));
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Đã xuất file Excel (.csv)!");
+  };
+
   const handleOpenReceipt = async (receiptPath: string) => {
     setReceiptModalOpen(true);
     setReceiptLoading(true);
@@ -722,20 +742,34 @@ export function SimpleGoalView({
               Lịch sử đóng góp chung
             </CardTitle>
 
-            {/* Lọc theo tên thành viên */}
-            <select
-              aria-label="Lọc theo tên thành viên"
-              value={memberFilter}
-              onChange={(e) => setMemberFilter(e.target.value)}
-              className="h-10 rounded-xl border border-input bg-background px-3 text-sm font-medium sm:w-52"
-            >
-              <option value="ALL">Tất cả mọi người</option>
-              {members.map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.fullName}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2">
+              {filteredEntries.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleExportCsv}
+                  className="h-10 rounded-xl bg-card text-sm font-semibold"
+                >
+                  <Download className="size-4" />
+                  Xuất Excel (.csv)
+                </Button>
+              )}
+
+              {/* Lọc theo tên thành viên */}
+              <select
+                aria-label="Lọc theo tên thành viên"
+                value={memberFilter}
+                onChange={(e) => setMemberFilter(e.target.value)}
+                className="h-10 rounded-xl border border-input bg-background px-3 text-sm font-medium sm:w-52"
+              >
+                <option value="ALL">Tất cả mọi người</option>
+                {members.map((m) => (
+                  <option key={m.userId} value={m.userId}>
+                    {m.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Lọc theo trạng thái */}

@@ -1,0 +1,15 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    - cron: "0 2 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping Health Endpoint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wake up GopChung & Supabase
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 5 https://gopchung.vercel.app/api/health
