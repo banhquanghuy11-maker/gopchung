@@ -49,7 +49,7 @@ export function JoinGoalCard({
   };
 
   return (
-    <Card className="w-full max-w-md overflow-hidden rounded-3xl shadow-xl border-slate-200/90 bg-white">
+    <Card className="w-full max-w-md overflow-hidden rounded-3xl shadow-xl border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
       <GoalCoverBanner
         coverImage={preview.cover_image}
         category={preview.category}
@@ -73,26 +73,26 @@ export function JoinGoalCard({
 
       <CardContent className="p-6 space-y-5">
         {preview.description && (
-          <p className="text-sm text-slate-600 leading-relaxed">
+          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
             {preview.description}
           </p>
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3.5 space-y-0.5">
-            <p className="text-[11px] font-semibold text-emerald-800">
+          <div className="rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/80 p-3.5 space-y-0.5">
+            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
               Mục tiêu quỹ
             </p>
-            <p className="text-base sm:text-lg font-bold text-emerald-950 tabular-nums">
+            <p className="text-base sm:text-lg font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
               {formatVND(Number(preview.target_amount))}
             </p>
           </div>
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-0.5">
-            <p className="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-0.5">
+            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1">
               <Users className="size-3.5" />
               Đang cùng góp
             </p>
-            <p className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
+            <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
               {Number(preview.member_count)} thành viên
             </p>
           </div>
@@ -134,7 +134,7 @@ export function JoinGoalCard({
               href={`/register?next=${encodeURIComponent(joinPath)}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
-                "w-full h-12 text-base font-bold rounded-xl bg-white"
+                "w-full h-12 text-base font-bold rounded-xl bg-white dark:bg-slate-800"
               )}
             >
               <UserPlus className="size-4" />

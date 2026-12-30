@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/toast-provider";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { PrivacyProvider } from "@/components/PrivacyProvider";
 import "./globals.css";
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('conest-theme');var isDark=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(isDark){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();`;
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-sans",
@@ -89,10 +93,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
+      suppressHydrationWarning
       className={`${beVietnamPro.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground font-sans overflow-x-hidden">
-        <ToastProvider>{children}</ToastProvider>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+      </head>
+      <body className="min-h-full flex flex-col bg-background text-foreground font-sans overflow-x-hidden transition-colors duration-200">
+        <ThemeProvider>
+          <PrivacyProvider>
+            <ToastProvider>{children}</ToastProvider>
+          </PrivacyProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

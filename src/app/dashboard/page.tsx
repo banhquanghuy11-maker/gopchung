@@ -25,13 +25,34 @@ export const metadata: Metadata = {
 
 function DashboardSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <div className="h-16 border-b border-border bg-white/80" />
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+      <div className="h-16 border-b border-border bg-white/80 dark:bg-slate-900/80" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 space-y-6 animate-pulse">
-        <div className="h-24 rounded-2xl bg-slate-200/70" />
+        <div className="space-y-3">
+          <div className="h-8 w-48 rounded-xl bg-slate-200 dark:bg-slate-800" />
+          <div className="h-4 w-80 max-w-full rounded-lg bg-slate-200/80 dark:bg-slate-800/70" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl pt-1">
+            <div className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
+            <div className="h-12 rounded-xl bg-slate-200 dark:bg-slate-800" />
+          </div>
+        </div>
+        <div className="h-10 w-72 rounded-xl bg-slate-200 dark:bg-slate-800" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="h-64 rounded-2xl bg-slate-200/70" />
-          <div className="h-64 rounded-2xl bg-slate-200/70" />
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+            >
+              <div className="aspect-[16/9] bg-slate-200 dark:bg-slate-800" />
+              <div className="p-4 flex items-center justify-between">
+                <div className="space-y-2">
+                  <div className="h-5 w-36 rounded-lg bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-3 w-28 rounded-md bg-slate-200/80 dark:bg-slate-800/70" />
+                </div>
+                <div className="h-5 w-16 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              </div>
+            </div>
+          ))}
         </div>
       </main>
     </div>
@@ -147,16 +168,16 @@ async function DashboardContent() {
   }));
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <AppNav userId={user.id} displayName={displayName} avatarUrl={avatarUrl} />
 
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-6">
         <section className="space-y-4">
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
               Chào {displayName}
             </h1>
-            <p className="text-sm sm:text-base text-slate-600">
+            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
               Chọn một ước mơ để xem ai đã góp bao nhiêu, hoặc tạo quỹ mới cho
               cả nhà.
             </p>

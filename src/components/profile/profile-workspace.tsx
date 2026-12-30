@@ -24,6 +24,7 @@ import {
 } from "@/app/auth/actions";
 import { BadgeList } from "@/components/badge-list";
 import { UserAvatar } from "@/components/UserAvatar";
+import { Money } from "@/components/PrivacyProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,7 +41,7 @@ import { useToast } from "@/components/toast-provider";
 import { newPasswordSchema } from "@/lib/auth/schemas";
 import type { ContributionStats } from "@/lib/badges";
 import { resolveGoalCover } from "@/lib/dreams";
-import { formatDateVN, formatVND } from "@/lib/format";
+import { formatDateVN } from "@/lib/format";
 import {
   LEDGER_STATUS_LABELS,
   ROLE_LABELS,
@@ -268,7 +269,7 @@ export function ProfileWorkspace({
   return (
     <div className="space-y-5">
       {/* Thẻ đầu trang hồ sơ hiện đại */}
-      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 bg-white">
+      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="h-24 sm:h-28 bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600" />
         <CardContent className="px-5 sm:px-7 pb-6">
           <div className="-mt-12 sm:-mt-14 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -280,13 +281,13 @@ export function ProfileWorkspace({
                   name={initialFullName || email}
                   avatarUrl={avatarUrl}
                   size="xl"
-                  className="ring-4 ring-white shadow-md"
+                  className="ring-4 ring-white dark:ring-slate-900 shadow-md"
                 />
                 <label
                   htmlFor="avatar-upload"
                   title="Đổi ảnh đại diện"
                   className={cn(
-                    "absolute bottom-0 right-0 flex size-8 sm:size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-white cursor-pointer hover:bg-primary/90 transition-colors",
+                    "absolute bottom-0 right-0 flex size-8 sm:size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-white dark:ring-slate-900 cursor-pointer hover:bg-primary/90 transition-colors",
                     uploadingAvatar && "pointer-events-none opacity-70"
                   )}
                 >
@@ -308,17 +309,17 @@ export function ProfileWorkspace({
 
               <div className="space-y-1 pb-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                     {initialFullName || email}
                   </h1>
                   {initialNickname && (
-                    <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 font-semibold">
+                    <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800 font-semibold">
                       {initialNickname}
                     </Badge>
                   )}
                 </div>
                 {initialBio ? (
-                  <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md leading-relaxed">
                     {initialBio}
                   </p>
                 ) : (
@@ -348,32 +349,32 @@ export function ProfileWorkspace({
       </Card>
 
       {/* Thẻ thống kê cá nhân & huy hiệu cột mốc */}
-      <Card className="rounded-2xl shadow-sm bg-white">
+      <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
         <CardContent className="p-5 sm:p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200/70 p-4 space-y-0.5">
-              <p className="text-xs font-medium text-emerald-800">
+            <div className="rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/70 p-4 space-y-0.5">
+              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
                 Tổng đã đóng góp
               </p>
-              <p className="text-xl sm:text-2xl font-bold text-emerald-950 tabular-nums">
-                {formatVND(stats.totalContributed)}
+              <p className="text-xl sm:text-2xl font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
+                <Money amount={stats.totalContributed} />
               </p>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-0.5">
-              <p className="text-xs font-medium text-slate-600">
+            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-4 space-y-0.5">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                 Số quỹ đang tham gia
               </p>
-              <p className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">
+              <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {goals.length} quỹ
               </p>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-0.5">
-              <p className="text-xs font-medium text-slate-600">
+            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-4 space-y-0.5">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                 Số lần đóng góp
               </p>
-              <p className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums">
+              <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {stats.contributionCount} lần
               </p>
             </div>
@@ -401,7 +402,7 @@ export function ProfileWorkspace({
 
         {/* Tab 1: Hành trình của tôi */}
         <TabsContent value="journey" className="mt-0 space-y-4">
-          <Card className="rounded-2xl shadow-sm bg-white">
+          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
             <CardHeader className="pb-3">
               <CardTitle className="text-base sm:text-lg">
                 Các quỹ đang tham gia ({goals.length})
@@ -417,14 +418,14 @@ export function ProfileWorkspace({
                   <Link
                     key={g.goalId}
                     href={`/goals/${g.goalId}`}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 hover:border-primary/40 hover:bg-emerald-50/30 transition-colors"
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 hover:border-primary/40 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/30 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={resolveGoalCover(g.coverImage, g.category)}
                         alt={g.name}
-                        className="h-12 w-16 rounded-lg object-cover bg-slate-200 shrink-0"
+                        className="h-12 w-16 rounded-lg object-cover bg-slate-200 dark:bg-slate-800 shrink-0"
                       />
                       <div className="min-w-0">
                         <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors truncate">
@@ -439,7 +440,7 @@ export function ProfileWorkspace({
                     <div className="flex items-center gap-2 shrink-0 text-right tabular-nums">
                       <div>
                         <p className="text-sm font-bold text-primary">
-                          {formatVND(g.contributedTotal)}
+                          <Money amount={g.contributedTotal} />
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           đã xác nhận
@@ -453,7 +454,7 @@ export function ProfileWorkspace({
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl shadow-sm bg-white">
+          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
             <CardHeader className="pb-3">
               <CardTitle className="text-base sm:text-lg">
                 Đóng góp gần nhất của bạn
@@ -511,12 +512,14 @@ export function ProfileWorkspace({
                           entry.status === "REJECTED"
                             ? "line-through text-muted-foreground"
                             : entry.amount >= 0
-                              ? "text-emerald-700"
-                              : "text-rose-600"
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400"
                         )}
                       >
-                        {entry.amount >= 0 ? "+" : ""}
-                        {formatVND(entry.amount)}
+                        <Money
+                          amount={entry.amount}
+                          prefix={entry.amount >= 0 ? "+" : ""}
+                        />
                       </span>
                     </div>
                   ))}
@@ -528,7 +531,7 @@ export function ProfileWorkspace({
 
         {/* Tab 2: Cài đặt & Bảo mật */}
         <TabsContent value="settings" className="mt-0 space-y-4">
-          <Card className="rounded-2xl shadow-sm bg-white">
+          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg flex items-center gap-2">
                 <UserCircle2 className="size-5 text-primary" />
@@ -641,7 +644,7 @@ export function ProfileWorkspace({
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl shadow-sm bg-white">
+          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg flex items-center gap-2">
                 <KeyRound className="size-5 text-primary" />

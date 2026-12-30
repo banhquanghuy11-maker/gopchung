@@ -35,14 +35,27 @@ export const metadata: Metadata = {
 function GoalDetailSkeleton() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <div className="h-16 border-b border-border bg-background/80" />
+      <div className="h-16 border-b border-border bg-card/80" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
-        <div className="h-44 rounded-2xl bg-muted/60" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="h-40 rounded-2xl bg-muted/60" />
-          <div className="h-40 rounded-2xl bg-muted/60" />
+        <div className="h-4 w-36 rounded-lg bg-muted" />
+        <div className="h-10 rounded-xl bg-muted/70" />
+        <div className="overflow-hidden rounded-3xl border border-border bg-card">
+          <div className="h-52 sm:h-64 bg-muted" />
+          <div className="p-5 space-y-3">
+            <div className="h-5 w-72 max-w-full rounded-lg bg-muted" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="h-12 rounded-xl bg-muted" />
+              <div className="h-12 rounded-xl bg-muted" />
+            </div>
+          </div>
         </div>
-        <div className="h-56 rounded-2xl bg-muted/60" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="h-24 rounded-xl bg-card border border-border" />
+          <div className="h-24 rounded-xl bg-card border border-border" />
+          <div className="h-24 rounded-xl bg-card border border-border" />
+          <div className="h-24 rounded-xl bg-card border border-border" />
+        </div>
+        <div className="h-56 rounded-2xl bg-card border border-border" />
       </main>
     </div>
   );
@@ -266,7 +279,7 @@ async function GoalDetailContent({
             <ArrowLeft className="size-4" />
             Về danh sách quỹ
           </Link>
-          <p className="text-xs sm:text-sm font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 rounded-xl px-3.5 py-2 leading-relaxed">
+          <p className="text-xs sm:text-sm font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 rounded-xl px-3.5 py-2 leading-relaxed">
             CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
             khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.
           </p>

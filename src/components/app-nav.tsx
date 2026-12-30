@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/auth/actions";
 import { UserAvatar } from "@/components/UserAvatar";
 import { NotificationBell } from "@/components/NotificationBell";
+import { PrivacyToggleButton } from "@/components/PrivacyProvider";
+import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { cn } from "@/lib/utils";
 
 interface AppNavProps {
@@ -78,14 +80,16 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <PrivacyToggleButton />
+            <ThemeToggleButton />
             <NotificationBell userId={userId} />
 
             <Link
               href="/profile"
               title="Tài khoản của tôi"
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-2 py-1 pr-3 text-sm font-semibold transition-colors",
+                "inline-flex items-center gap-2 rounded-full border p-1 sm:pr-3 text-sm font-semibold transition-colors",
                 isProfileActive
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border bg-card text-foreground hover:bg-muted/70"
@@ -97,10 +101,9 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
                 avatarUrl={avatarUrl}
                 size="sm"
               />
-              <span className="hidden sm:inline-block max-w-[130px] truncate">
+              <span className="hidden sm:inline-block max-w-[120px] truncate">
                 {displayName || "Tài khoản"}
               </span>
-              <span className="sm:hidden text-xs">Hồ sơ</span>
             </Link>
 
             <form action={signOutAction}>
@@ -108,6 +111,7 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
                 type="submit"
                 variant="outline"
                 size="sm"
+                aria-label="Đăng xuất"
                 className="h-9 bg-card text-sm font-medium px-2.5 sm:px-3"
               >
                 <LogOut className="size-4" />

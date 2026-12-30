@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
+import { AnimatedMoney } from "@/components/AnimatedMoney";
+import { Money } from "@/components/PrivacyProvider";
 import { getDreamByCategory } from "@/lib/dreams";
 import { computeProgressPercent } from "@/lib/finance/goalHelpers";
-import { formatVND } from "@/lib/format";
 import {
   ROLE_LABELS,
   type GoalMemberRole,
@@ -108,10 +109,10 @@ function GoalCards({
               <CardContent className="p-4 flex items-center justify-between gap-3">
                 <div className="min-w-0 tabular-nums">
                   <p className="text-lg font-bold text-primary truncate">
-                    {formatVND(verified)}
+                    <AnimatedMoney amount={verified} />
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Mục tiêu {formatVND(target)}
+                    Mục tiêu <Money amount={target} />
                   </p>
                 </div>
 

@@ -14,6 +14,7 @@ import {
   Download,
   FileImage,
   Flag,
+  Image as ImageIcon,
   Landmark,
   Link2,
   Loader2,
@@ -46,11 +47,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { BadgeList } from "@/components/badge-list";
+import { AnimatedMoney } from "@/components/AnimatedMoney";
 import { MonthlyChart } from "@/components/MonthlyChart";
+import { Money } from "@/components/PrivacyProvider";
 import { UserAvatar } from "@/components/UserAvatar";
 import { MoneyInput } from "@/components/money-input";
 import { CoverPicker } from "@/components/goals/cover-picker";
 import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
+import { SummaryCardDialog } from "@/components/goals/summary-card-dialog";
 import { useToast } from "@/components/toast-provider";
 import {
   createLedgerEntryAction,
@@ -95,7 +99,7 @@ import {
   estimateMonthsRemaining,
   formatSimpleDuration,
 } from "@/lib/finance/simpleGoal";
-import { formatDateVN, formatVND } from "@/lib/format";
+import { formatDateVN } from "@/lib/format";
 import {
   buildExportFilename,
   buildLedgerCsv,
@@ -277,6 +281,9 @@ export function SimpleGoalView({
     Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
   );
   const [savingReminderDay, setSavingReminderDay] = React.useState(false);
+
+  // Dialog Thẻ ảnh báo cáo tháng (Canvas 2D)
+  const [summaryOpen, setSummaryOpen] = React.useState(false);
 
   const sortedMilestones = React.useMemo(
     () =>
@@ -1166,7 +1173,7 @@ export function SimpleGoalView({
   return (
     <div className="space-y-6">
       {/* BANNER ẢNH BÌA ĐẦU TRANG */}
-      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 bg-white">
+      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
         <GoalCoverBanner
           coverImage={goal.cover_image}
           category={goal.category}
@@ -1221,9 +1228,9 @@ export function SimpleGoalView({
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-2 tabular-nums">
                 <span className="text-lg sm:text-xl font-bold drop-shadow-sm">
-                  {formatVND(verifiedBalance)}{" "}
+                  <AnimatedMoney amount={verifiedBalance} />{" "}
                   <span className="text-xs sm:text-sm font-medium text-white/85">
-                    / {formatVND(targetAmount)}
+                    / <Money amount={targetAmount} />
                   </span>
                 </span>
                 <span className="text-sm sm:text-base font-bold drop-shadow-sm">
@@ -1245,13 +1252,13 @@ export function SimpleGoalView({
           {(financials.totalInterest > 0 || financials.totalExpense > 0) && (
             <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold tabular-nums">
               {financials.totalInterest > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200/80 px-3 py-1 text-teal-800">
-                  + {formatVND(financials.totalInterest)} tiền lãi
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/80 px-3 py-1 text-teal-800 dark:text-teal-200">
+                  <Money amount={financials.totalInterest} prefix="+ " suffix=" tiền lãi" />
                 </span>
               )}
               {financials.totalExpense > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 border border-orange-200/80 px-3 py-1 text-orange-800">
-                  - {formatVND(financials.totalExpense)} đã giải ngân
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 dark:bg-orange-950/60 border border-orange-200/80 dark:border-orange-800/80 px-3 py-1 text-orange-800 dark:text-orange-200">
+                  <Money amount={financials.totalExpense} prefix="- " suffix=" đã giải ngân" />
                 </span>
               )}
             </div>
@@ -1271,7 +1278,7 @@ export function SimpleGoalView({
                     {formatSimpleDuration(monthsRemaining)}
                   </strong>{" "}
                   <span className="text-muted-foreground tabular-nums">
-                    (cả nhà góp {formatVND(totalMonthlyTarget)}/tháng)
+                    (cả nhà góp <Money amount={totalMonthlyTarget} suffix="/tháng" />)
                   </span>
                 </span>
               ) : (
@@ -1282,21 +1289,33 @@ export function SimpleGoalView({
               )}
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setReminderDay(
-                  Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
-                );
-                setReminderOpen(true);
-              }}
-              className="h-8 rounded-full bg-card text-xs font-semibold shrink-0"
-            >
-              <CalendarPlus className="size-3.5 text-primary" />
-              Nhắc lịch hằng tháng
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSummaryOpen(true)}
+                className="h-8 rounded-full bg-card text-xs font-semibold shrink-0"
+              >
+                <ImageIcon className="size-3.5 text-primary" />
+                Tạo ảnh báo cáo tháng
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setReminderDay(
+                    Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
+                  );
+                  setReminderOpen(true);
+                }}
+                className="h-8 rounded-full bg-card text-xs font-semibold shrink-0"
+              >
+                <CalendarPlus className="size-3.5 text-primary" />
+                Nhắc lịch hằng tháng
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1485,10 +1504,10 @@ export function SimpleGoalView({
                     className={cn(
                       "rounded-xl border p-3.5 space-y-2 transition-colors relative",
                       reached
-                        ? "border-emerald-300 bg-emerald-50/70"
+                        ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-800/80 dark:bg-emerald-950/45"
                         : isNext
-                          ? "border-primary/50 bg-white ring-1 ring-primary/20 shadow-xs"
-                          : "border-border bg-slate-50/70"
+                          ? "border-primary/50 bg-white dark:bg-slate-900 ring-1 ring-primary/20 shadow-xs"
+                          : "border-border bg-slate-50/70 dark:bg-slate-800/50"
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -1500,7 +1519,7 @@ export function SimpleGoalView({
                               ? "bg-emerald-600 text-white"
                               : isNext
                                 ? "bg-primary/15 text-primary ring-2 ring-primary/30"
-                                : "bg-slate-200 text-slate-600"
+                                : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                           )}
                         >
                           {reached ? <Check className="size-3.5" /> : idx + 1}
@@ -1516,7 +1535,7 @@ export function SimpleGoalView({
                             type="button"
                             onClick={() => openEditMilestone(m)}
                             aria-label={`Sửa cột mốc ${m.title}`}
-                            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-white/70"
+                            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-white/70 dark:hover:bg-slate-700/70"
                           >
                             <Pencil className="size-3.5" />
                           </button>
@@ -1525,7 +1544,7 @@ export function SimpleGoalView({
                             disabled={deletingMilestoneId === m.id}
                             onClick={() => handleDeleteMilestone(m.id)}
                             aria-label={`Xóa cột mốc ${m.title}`}
-                            className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-white/70 disabled:opacity-50"
+                            className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-white/70 dark:hover:bg-slate-700/70 disabled:opacity-50"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -1534,16 +1553,16 @@ export function SimpleGoalView({
                     </div>
 
                     <div className="space-y-0.5 tabular-nums">
-                      <p className="text-sm font-bold text-slate-900">
-                        {formatVND(target)}
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        <Money amount={target} />
                       </p>
                       {reached ? (
-                        <p className="text-xs font-semibold text-emerald-700">
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           Đã đạt cột mốc
                         </p>
                       ) : isNext ? (
                         <p className="text-xs font-semibold text-primary">
-                          Còn thiếu {formatVND(remaining)}
+                          Còn thiếu <Money amount={remaining} />
                         </p>
                       ) : (
                         <p className="text-xs text-muted-foreground">
@@ -1611,7 +1630,7 @@ export function SimpleGoalView({
                         </p>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {member.nickname && (
-                            <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 text-[10px] h-5 font-semibold">
+                            <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800 text-[10px] h-5 font-semibold">
                               {member.nickname}
                             </Badge>
                           )}
@@ -1635,7 +1654,7 @@ export function SimpleGoalView({
                     </p>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-xl font-bold text-primary">
-                        {formatVND(member.verifiedTotal)}
+                        <Money amount={member.verifiedTotal} />
                       </span>
                       <span className="text-xs font-bold text-foreground">
                         {share}%
@@ -1657,9 +1676,11 @@ export function SimpleGoalView({
                         Dự kiến góp mỗi tháng
                       </p>
                       <p className="text-sm font-bold text-foreground tabular-nums">
-                        {member.monthlyTarget > 0
-                          ? formatVND(member.monthlyTarget)
-                          : "Chưa đặt"}
+                        {member.monthlyTarget > 0 ? (
+                          <Money amount={member.monthlyTarget} />
+                        ) : (
+                          "Chưa đặt"
+                        )}
                       </p>
                     </div>
                     {isMe && canRecord && (
@@ -1801,10 +1822,10 @@ export function SimpleGoalView({
                   "h-7 rounded-lg border px-2.5 text-xs font-semibold transition-colors",
                   typeFilter === opt.value
                     ? opt.value === "INTEREST"
-                      ? "border-teal-500 bg-teal-50 text-teal-800"
+                      ? "border-teal-500 bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-200"
                       : opt.value === "EXPENSE"
-                        ? "border-orange-500 bg-orange-50 text-orange-800"
-                        : "border-slate-800 bg-slate-800 text-white"
+                        ? "border-orange-500 bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-200"
+                        : "border-slate-800 bg-slate-800 text-white dark:border-emerald-600 dark:bg-emerald-600"
                     : "border-border bg-background text-muted-foreground hover:bg-muted"
                 )}
               >
@@ -1853,10 +1874,10 @@ export function SimpleGoalView({
                               className={cn(
                                 "text-[11px] font-semibold border",
                                 isInterest
-                                  ? "bg-teal-50 text-teal-800 border-teal-200"
+                                  ? "bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/60 dark:text-teal-200 dark:border-teal-800"
                                   : isExpense
-                                    ? "bg-orange-50 text-orange-800 border-orange-200"
-                                    : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                    ? "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-200 dark:border-orange-800"
+                                    : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800"
                               )}
                             >
                               {ENTRY_TYPE_LABELS[entryKind]}
@@ -1872,7 +1893,7 @@ export function SimpleGoalView({
                               className={cn(
                                 "text-xs font-semibold",
                                 entry.status === "PENDING" &&
-                                  "bg-amber-100 text-amber-900 border border-amber-300"
+                                  "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-200 dark:border-amber-800"
                               )}
                             >
                               {LEDGER_STATUS_LABELS[entry.status]}
@@ -1894,19 +1915,24 @@ export function SimpleGoalView({
                           entry.status === "REJECTED"
                             ? "line-through text-muted-foreground"
                             : isExpense
-                              ? "text-orange-700"
+                              ? "text-orange-700 dark:text-orange-400"
                               : isInterest
-                                ? "text-teal-700"
+                                ? "text-teal-700 dark:text-teal-400"
                                 : isPositive
-                                  ? "text-emerald-700"
-                                  : "text-rose-600"
+                                  ? "text-emerald-700 dark:text-emerald-400"
+                                  : "text-rose-600 dark:text-rose-400"
                         )}
                       >
-                        {isExpense
-                          ? `-${formatVND(absAmount)}`
-                          : isInterest
-                            ? `+${formatVND(absAmount)}`
-                            : `${entry.amount >= 0 ? "+" : ""}${formatVND(entry.amount)}`}
+                        {isExpense ? (
+                          <Money amount={absAmount} prefix="-" />
+                        ) : isInterest ? (
+                          <Money amount={absAmount} prefix="+" />
+                        ) : (
+                          <Money
+                            amount={entry.amount}
+                            prefix={entry.amount >= 0 ? "+" : ""}
+                          />
+                        )}
                       </p>
                     </div>
 
@@ -2055,7 +2081,7 @@ export function SimpleGoalView({
                         ? "bg-teal-600 text-white shadow-xs"
                         : tab.id === "EXPENSE"
                           ? "bg-orange-600 text-white shadow-xs"
-                          : "bg-white text-foreground shadow-xs"
+                          : "bg-white dark:bg-slate-800 text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -2117,7 +2143,7 @@ export function SimpleGoalView({
 
             {recordMode === "CONTRIBUTION" &&
               (hasBankAccount && vietQrUrl ? (
-              <div className="rounded-2xl border border-primary/25 bg-emerald-50/50 p-3.5 space-y-3">
+              <div className="rounded-2xl border border-primary/25 bg-emerald-50/50 dark:bg-emerald-950/30 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-primary flex items-center gap-1.5">
                     <QrCode className="size-4" />
@@ -2510,12 +2536,12 @@ export function SimpleGoalView({
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="rounded-2xl border border-primary/25 bg-emerald-50/70 p-4 space-y-3">
+            <div className="rounded-2xl border border-primary/25 bg-emerald-50/70 dark:bg-emerald-950/40 p-4 space-y-3">
               <p className="text-xs font-bold text-primary flex items-center gap-1.5">
                 <Link2 className="size-4" />
                 Link mời 1 chạm (Khuyên dùng)
               </p>
-              <div className="rounded-xl border border-border bg-white px-3 py-2.5 text-xs font-mono text-foreground break-all select-all">
+              <div className="rounded-xl border border-border bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-mono text-foreground break-all select-all">
                 {inviteLink}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2542,7 +2568,7 @@ export function SimpleGoalView({
                   variant="outline"
                   size="lg"
                   onClick={handleShareInviteLink}
-                  className="h-11 text-sm font-bold bg-white"
+                  className="h-11 text-sm font-bold bg-white dark:bg-slate-800"
                 >
                   <Share2 className="size-4" />
                   Chia sẻ ngay
@@ -3163,19 +3189,19 @@ export function SimpleGoalView({
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3.5 text-center">
-                  <p className="text-[11px] font-medium text-emerald-800">
+                <div className="rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/80 p-3.5 text-center">
+                  <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
                     Đã góp trong quỹ này
                   </p>
-                  <p className="text-lg font-bold text-emerald-950 tabular-nums">
-                    {formatVND(selectedMember.verifiedTotal)}
+                  <p className="text-lg font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
+                    <Money amount={selectedMember.verifiedTotal} />
                   </p>
                 </div>
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-center">
-                  <p className="text-[11px] font-medium text-slate-600">
+                <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 text-center">
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                     Tỷ trọng đóng góp
                   </p>
-                  <p className="text-lg font-bold text-slate-900 tabular-nums">
+                  <p className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {selectedMemberShare}%
                   </p>
                 </div>
@@ -3228,12 +3254,14 @@ export function SimpleGoalView({
                             className={cn(
                               "text-sm sm:text-base font-bold tabular-nums shrink-0",
                               entry.amount >= 0
-                                ? "text-emerald-700"
-                                : "text-rose-600"
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-rose-600 dark:text-rose-400"
                             )}
                           >
-                            {entry.amount >= 0 ? "+" : ""}
-                            {formatVND(entry.amount)}
+                            <Money
+                              amount={entry.amount}
+                              prefix={entry.amount >= 0 ? "+" : ""}
+                            />
                           </p>
                         </div>
 
@@ -3277,6 +3305,20 @@ export function SimpleGoalView({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Dialog: Thẻ ảnh tổng kết tháng (HTML5 Canvas 2D) */}
+      <SummaryCardDialog
+        open={summaryOpen}
+        onOpenChange={setSummaryOpen}
+        goalName={goal.name}
+        goalCategoryLabel={dream.label}
+        coverImage={resolveGoalCover(goal.cover_image, goal.category)}
+        currentBalance={verifiedBalance}
+        targetAmount={targetAmount}
+        entries={entries}
+        memberNames={memberNames}
+        milestones={sortedMilestones}
+      />
 
       {/* Dialog: Xem ảnh chuyển khoản (Signed URL 60s) */}
       <Dialog

@@ -229,12 +229,12 @@ export function HomeDreamExperience({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
-            <div className="rounded-2xl border border-primary/25 bg-emerald-50/90 p-4 sm:p-5 space-y-1.5">
-              <p className="text-xs sm:text-sm font-semibold text-emerald-800 flex items-center gap-1.5">
+            <div className="rounded-2xl border border-primary/25 dark:border-emerald-800/80 bg-emerald-50/90 dark:bg-emerald-950/50 p-4 sm:p-5 space-y-1.5">
+              <p className="text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                 <CalendarClock className="size-4 shrink-0" />
                 Thời gian đạt mục tiêu
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-emerald-950 tabular-nums leading-tight">
+              <p className="text-2xl sm:text-3xl font-bold text-emerald-950 dark:text-emerald-100 tabular-nums leading-tight">
                 {result.monthsNeeded === null
                   ? "Nhập tiền góp mỗi tháng"
                   : result.monthsNeeded === 0
@@ -242,21 +242,21 @@ export function HomeDreamExperience({
                     : formatSimpleDuration(result.monthsNeeded)}
               </p>
               {result.monthsNeeded !== null && result.monthsNeeded > 0 && (
-                <p className="text-xs text-emerald-800/80 tabular-nums">
+                <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80 tabular-nums">
                   Tương đương {result.monthsNeeded} tháng góp đều
                 </p>
               )}
             </div>
 
-            <div className="rounded-2xl border border-sky-200 bg-sky-50/90 p-4 sm:p-5 space-y-1.5">
-              <p className="text-xs sm:text-sm font-semibold text-sky-800 flex items-center gap-1.5">
+            <div className="rounded-2xl border border-sky-200 dark:border-sky-800/80 bg-sky-50/90 dark:bg-sky-950/50 p-4 sm:p-5 space-y-1.5">
+              <p className="text-xs sm:text-sm font-semibold text-sky-800 dark:text-sky-300 flex items-center gap-1.5">
                 <Wallet className="size-4 shrink-0" />
                 Mỗi người để dành mỗi ngày
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-sky-950 tabular-nums leading-tight">
+              <p className="text-2xl sm:text-3xl font-bold text-sky-950 dark:text-sky-100 tabular-nums leading-tight">
                 {formatVND(result.perPersonDaily)}
               </p>
-              <p className="text-xs text-sky-800/80 tabular-nums">
+              <p className="text-xs text-sky-800/80 dark:text-sky-300/80 tabular-nums">
                 Khoảng {formatVND(result.perPersonMonthly)} / người / tháng
               </p>
             </div>

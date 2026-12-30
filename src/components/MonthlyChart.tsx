@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Sparkles, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MASKED_AMOUNT_TEXT, usePrivacy } from "@/components/PrivacyProvider";
 import type { MonthlyGrowthForecast } from "@/lib/finance/goalHelpers";
 import { formatSimpleDuration } from "@/lib/finance/simpleGoal";
 import { formatVND } from "@/lib/format";
@@ -30,6 +31,7 @@ function formatCompactAxis(value: number): string {
 }
 
 export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
+  const { hideAmounts } = usePrivacy();
   const { months, avgMonthlyPace, monthsToTarget, projectedMonthLabel } =
     forecast;
   const maxVal = Math.max(1, ...months.map((m) => m.total));
@@ -76,18 +78,25 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
         {/* Thanh chi tiết tháng đang chọn (hover/chạm) */}
         <div className="min-h-[26px] flex items-center">
           {activePoint ? (
-            <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 text-xs font-semibold text-emerald-950 tabular-nums">
+            <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/70 px-2.5 py-1 text-xs font-semibold text-emerald-950 dark:text-emerald-100 tabular-nums">
               <span>
                 Tháng {activePoint.monthKey.slice(5)}/
                 {activePoint.monthKey.slice(0, 4)}:
               </span>
-              <span className="text-emerald-700 font-bold">
-                {formatVND(activePoint.total)}
+              <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+                {hideAmounts ? MASKED_AMOUNT_TEXT : formatVND(activePoint.total)}
               </span>
               {activePoint.interest > 0 && (
-                <span className="text-teal-700 font-medium">
-                  (Góp {formatVND(activePoint.contribution)} · Lãi{" "}
-                  {formatVND(activePoint.interest)})
+                <span className="text-teal-700 dark:text-teal-300 font-medium">
+                  (Góp{" "}
+                  {hideAmounts
+                    ? MASKED_AMOUNT_TEXT
+                    : formatVND(activePoint.contribution)}{" "}
+                  · Lãi{" "}
+                  {hideAmounts
+                    ? MASKED_AMOUNT_TEXT
+                    : formatVND(activePoint.interest)}
+                  )
                 </span>
               )}
             </div>
@@ -121,7 +130,7 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     y1={y}
                     x2={chartWidth - padRight}
                     y2={y}
-                    stroke="#e2e8f0"
+                    className="stroke-slate-200 dark:stroke-slate-800"
                     strokeDasharray={ratio === 0 ? undefined : "4 4"}
                     strokeWidth={1}
                   />
@@ -130,9 +139,17 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     y={y + 4}
                     textAnchor="end"
                     fontSize="11"
-                    fill="#64748b"
+                    className="fill-slate-500 dark:fill-slate-400"
                   >
-                    {hasAnyData ? formatCompactAxis(val) : ratio === 0 ? "0" : ""}
+                    {hideAmounts
+                      ? ratio === 0
+                        ? "0"
+                        : "•••"
+                      : hasAnyData
+                        ? formatCompactAxis(val)
+                        : ratio === 0
+                          ? "0"
+                          : ""}
                   </text>
                 </g>
               );
@@ -182,7 +199,11 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     width={barWidth}
                     height={plotHeight}
                     rx={8}
-                    fill={isSelected ? "#f1f5f9" : "#f8fafc"}
+                    className={cn(
+                      isSelected
+                        ? "fill-slate-200/70 dark:fill-slate-700/60"
+                        : "fill-slate-100/80 dark:fill-slate-800/60"
+                    )}
                   />
 
                   {point.contribution > 0 && (
@@ -215,7 +236,11 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
                     textAnchor="middle"
                     fontSize="12"
                     fontWeight={isSelected ? "700" : "600"}
-                    fill={isSelected ? "#065f46" : "#475569"}
+                    className={cn(
+                      isSelected
+                        ? "fill-emerald-800 dark:fill-emerald-300"
+                        : "fill-slate-600 dark:fill-slate-400"
+                    )}
                   >
                     {point.label}
                   </text>
@@ -226,22 +251,28 @@ export function MonthlyChart({ forecast, className }: MonthlyChartProps) {
         </div>
 
         {/* Dự báo thông minh (1 dòng gọn) */}
-        <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
           <Sparkles className="size-4 text-primary shrink-0 mt-0.5" />
           {monthsToTarget === 0 ? (
-            <span className="font-semibold text-emerald-800">
+            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
               Dự báo thông minh: quỹ đã hoàn thành 100% mục tiêu. Chúc mừng cả
               nhà!
             </span>
           ) : monthsToTarget !== null && projectedMonthLabel ? (
-            <span className="text-slate-700">
-              <strong className="text-slate-900">Dự báo thông minh:</strong> với
-              nhịp góp trung bình{" "}
+            <span className="text-slate-700 dark:text-slate-300">
+              <strong className="text-slate-900 dark:text-slate-100">
+                Dự báo thông minh:
+              </strong>{" "}
+              với nhịp góp trung bình{" "}
               <strong className="text-primary tabular-nums">
-                {formatVND(avgMonthlyPace)}/tháng
+                {hideAmounts
+                  ? MASKED_AMOUNT_TEXT
+                  : `${formatVND(avgMonthlyPace)}/tháng`}
               </strong>{" "}
               (3 tháng gần nhất), cả nhà dự kiến về đích vào{" "}
-              <strong className="text-slate-900">{projectedMonthLabel}</strong>{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {projectedMonthLabel}
+              </strong>{" "}
               <span className="text-muted-foreground">
                 (~{formatSimpleDuration(monthsToTarget)})
               </span>

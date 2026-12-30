@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeToggleButton } from "@/components/ThemeProvider";
 
 interface AuthShellProps {
   title: string;
@@ -14,13 +15,16 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
       <header className="border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <BrandLogo />
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="size-4" />
-            Về trang chủ
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton />
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="size-4" />
+              Về trang chủ
+            </Link>
+          </div>
         </div>
       </header>
 

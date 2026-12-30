@@ -24,12 +24,28 @@ export const metadata: Metadata = {
 
 function ProfileSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <div className="h-16 border-b border-border bg-white/80" />
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+      <div className="h-16 border-b border-border bg-white/80 dark:bg-slate-900/80" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
-        <div className="h-48 rounded-3xl bg-slate-200/70" />
-        <div className="h-36 rounded-2xl bg-slate-200/70" />
-        <div className="h-64 rounded-2xl bg-slate-200/70" />
+        <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <div className="h-24 sm:h-28 bg-slate-200 dark:bg-slate-800" />
+          <div className="px-6 pb-6 -mt-12 flex items-end gap-4">
+            <div className="size-24 rounded-full bg-slate-300 dark:bg-slate-700 ring-4 ring-white dark:ring-slate-900" />
+            <div className="space-y-2 pb-1">
+              <div className="h-6 w-40 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-56 rounded-lg bg-slate-200/70 dark:bg-slate-800/70" />
+            </div>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="h-20 rounded-2xl bg-slate-200/80 dark:bg-slate-800" />
+            <div className="h-20 rounded-2xl bg-slate-200/80 dark:bg-slate-800" />
+            <div className="h-20 rounded-2xl bg-slate-200/80 dark:bg-slate-800" />
+          </div>
+          <div className="h-6 w-44 rounded-full bg-slate-200/80 dark:bg-slate-800" />
+        </div>
+        <div className="h-64 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
       </main>
     </div>
   );
@@ -168,7 +184,7 @@ async function ProfileContent() {
   const displayName = fullName || user.email || "Bạn";
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <AppNav
         userId={user.id}
         displayName={displayName}

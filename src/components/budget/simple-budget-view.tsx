@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/money-input";
+import { Money } from "@/components/PrivacyProvider";
 import { useToast } from "@/components/toast-provider";
 import {
   createDailyExpenseAction,
@@ -25,7 +26,7 @@ import {
 } from "@/app/budget/actions";
 import type { DailyBudgetResult } from "@/lib/finance/calculateDailyBudget";
 import { toISODateLocal } from "@/lib/finance/goalHelpers";
-import { formatDateVN, formatVND } from "@/lib/format";
+import { formatDateVN } from "@/lib/format";
 import type { DailyExpenseRow } from "@/types/database";
 import { cn } from "@/lib/utils";
 
@@ -146,17 +147,17 @@ export function SimpleBudgetView({
       }
     : budgetResult.status === "SAFE"
       ? {
-          card: "ring-emerald-300 bg-gradient-to-br from-emerald-50 via-card to-card",
-          text: "text-emerald-700",
+          card: "ring-emerald-300 dark:ring-emerald-800 bg-gradient-to-br from-emerald-50 via-card to-card dark:from-emerald-950/50 dark:via-slate-900 dark:to-slate-900",
+          text: "text-emerald-700 dark:text-emerald-400",
         }
       : budgetResult.status === "WARNING"
         ? {
-            card: "ring-amber-300 bg-gradient-to-br from-amber-50 via-card to-card",
-            text: "text-amber-700",
+            card: "ring-amber-300 dark:ring-amber-800 bg-gradient-to-br from-amber-50 via-card to-card dark:from-amber-950/50 dark:via-slate-900 dark:to-slate-900",
+            text: "text-amber-700 dark:text-amber-400",
           }
         : {
-            card: "ring-rose-300 bg-gradient-to-br from-rose-50 via-card to-card",
-            text: "text-rose-700",
+            card: "ring-rose-300 dark:ring-rose-800 bg-gradient-to-br from-rose-50 via-card to-card dark:from-rose-950/50 dark:via-slate-900 dark:to-slate-900",
+            text: "text-rose-700 dark:text-rose-400",
           };
 
   return (
@@ -178,12 +179,17 @@ export function SimpleBudgetView({
               heroTone.text
             )}
           >
-            {hasBudgetSetup ? formatVND(budgetResult.dailySafeLimit) : "—"}
+            {hasBudgetSetup ? <Money amount={budgetResult.dailySafeLimit} /> : "—"}
           </p>
           <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-            {hasBudgetSetup
-              ? `Còn ${formatVND(budgetResult.remainingForMonth)} cho ${budgetResult.remainingDays} ngày nữa trong tháng`
-              : "Nhập thu nhập tháng bên dưới để tính ngay."}
+            {hasBudgetSetup ? (
+              <>
+                Còn <Money amount={budgetResult.remainingForMonth} /> cho{" "}
+                {budgetResult.remainingDays} ngày nữa trong tháng
+              </>
+            ) : (
+              "Nhập thu nhập tháng bên dưới để tính ngay."
+            )}
           </p>
         </CardContent>
       </Card>
@@ -233,7 +239,7 @@ export function SimpleBudgetView({
                 </Label>
                 <div className="h-11 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 flex items-center justify-between tabular-nums">
                   <span className="text-base font-bold text-primary">
-                    {formatVND(goalCommitments)}
+                    <Money amount={goalCommitments} />
                   </span>
                   {firstGoalId && (
                     <Link
@@ -347,7 +353,7 @@ export function SimpleBudgetView({
                 Đã tiêu trong tháng ({expenses.length})
               </span>
               <span className="font-bold text-foreground tabular-nums">
-                {formatVND(spentThisMonth)}
+                <Money amount={spentThisMonth} />
               </span>
             </div>
 
@@ -372,7 +378,7 @@ export function SimpleBudgetView({
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-sm font-bold text-foreground tabular-nums">
-                        −{formatVND(Number(item.amount))}
+                        <Money amount={Number(item.amount)} prefix="−" />
                       </span>
                       <Button
                         type="button"
