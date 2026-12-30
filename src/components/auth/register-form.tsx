@@ -11,28 +11,38 @@ import {
   UserPlus,
 } from "lucide-react";
 import { signUpAction, type AuthActionState } from "@/app/auth/actions";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
 const INITIAL_STATE: AuthActionState = { status: "idle" };
 
 interface RegisterFormProps {
   supabaseConfigured: boolean;
+  nextPath?: string;
 }
 
-export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
+export function RegisterForm({
+  supabaseConfigured,
+  nextPath,
+}: RegisterFormProps) {
   const [state, formAction, isPending] = React.useActionState(
     signUpAction,
     INITIAL_STATE
   );
   const [showPassword, setShowPassword] = React.useState(false);
 
+  const loginHref = nextPath
+    ? `/login?next=${encodeURIComponent(nextPath)}`
+    : "/login";
+
   if (state.status === "success") {
     return (
-      <Card className="shadow-sm border-primary/25">
+      <Card className="rounded-2xl shadow-sm border-primary/25">
         <CardContent className="p-6 text-center space-y-4">
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
             <CheckCircle2 className="size-6" />
@@ -46,7 +56,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
             </p>
           </div>
           <Link
-            href="/login"
+            href={loginHref}
             className={cn(
               buttonVariants({ variant: "default" }),
               "w-full h-10 font-semibold"
@@ -60,7 +70,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
   }
 
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-2xl shadow-sm">
       <CardContent className="p-5 sm:p-6 space-y-5">
         {!supabaseConfigured && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1 leading-relaxed">
@@ -87,7 +97,20 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
           </div>
         )}
 
+        <GoogleAuthButton
+          nextPath={nextPath}
+          disabled={!supabaseConfigured}
+        />
+
+        <div className="relative flex items-center gap-3 text-xs text-muted-foreground">
+          <Separator className="flex-1" />
+          <span>hoặc bằng email</span>
+          <Separator className="flex-1" />
+        </div>
+
         <form action={formAction} className="space-y-4">
+          {nextPath && <input type="hidden" name="next" value={nextPath} />}
+
           <div className="space-y-1.5">
             <Label htmlFor="reg-name" className="text-xs font-semibold">
               Tên hiển thị
@@ -210,7 +233,7 @@ export function RegisterForm({ supabaseConfigured }: RegisterFormProps) {
         <p className="text-center text-xs sm:text-sm text-muted-foreground">
           Đã có tài khoản?{" "}
           <Link
-            href="/login"
+            href={loginHref}
             className="font-semibold text-primary hover:underline underline-offset-4"
           >
             Đăng nhập ngay

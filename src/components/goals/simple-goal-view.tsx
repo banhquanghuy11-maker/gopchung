@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Archive,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -12,11 +13,18 @@ import {
   Download,
   FileImage,
   Landmark,
+  Link2,
   Loader2,
+  LogOut,
   Pencil,
   Plus,
   QrCode,
+  RotateCcw,
+  Settings,
+  Share2,
+  Trash2,
   Upload,
+  UserMinus,
   UserPlus,
   X,
 } from "lucide-react";
@@ -33,14 +41,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { MoneyInput } from "@/components/money-input";
+import { CoverPicker } from "@/components/goals/cover-picker";
+import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
 import { useToast } from "@/components/toast-provider";
 import {
   createLedgerEntryAction,
+  deleteGoalAction,
   getReceiptSignedUrlAction,
+  leaveGoalAction,
+  removeMemberAction,
   reviewLedgerEntryAction,
   saveSimpleMonthlyTargetAction,
   updateGoalBankAction,
+  updateGoalSettingsAction,
+  updateGoalStatusAction,
   updateMemberRoleAction,
 } from "@/app/goals/actions";
 import {
@@ -49,6 +65,11 @@ import {
   buildVietQrUrl,
   findBankByBin,
 } from "@/lib/banks";
+import {
+  getDreamByCategory,
+  resolveGoalCover,
+  type DreamCategory,
+} from "@/lib/dreams";
 import {
   computeProgressPercent,
   toISODateLocal,
@@ -103,6 +124,8 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
+const emptySubscribe = () => () => {};
+
 export function SimpleGoalView({
   goal,
   currentUserId,
@@ -119,6 +142,8 @@ export function SimpleGoalView({
   const canConfirm =
     currentUserRole === "OWNER" || currentUserRole === "TREASURER";
   const isOwner = currentUserRole === "OWNER";
+  const isArchived = goal.status === "ARCHIVED";
+  const dream = getDreamByCategory(goal.category);
 
   const hasBankAccount = Boolean(
     goal.bank_bin && goal.bank_account_no && goal.bank_account_name
@@ -127,6 +152,16 @@ export function SimpleGoalView({
     () => buildTransferContent(currentUserName),
     [currentUserName]
   );
+
+  // Origin lấy phía client qua useSyncExternalStore (SSR-safe, không gây warning React 19)
+  const origin = React.useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.origin,
+    () => ""
+  );
+  const inviteLink = origin
+    ? `${origin}/join/${goal.invite_code}`
+    : `/join/${goal.invite_code}`;
 
   const targetAmount = Number(goal.target_amount);
   const progressPercent = computeProgressPercent(verifiedBalance, targetAmount);
@@ -164,7 +199,6 @@ export function SimpleGoalView({
   const submitKeyRef = React.useRef<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Debounce số tiền tạo ảnh VietQR để khi gõ số không bị nháy ảnh liên tục
   React.useEffect(() => {
     if (!contributeOpen || !hasBankAccount) {
       return;
@@ -197,7 +231,7 @@ export function SimpleGoalView({
     transferContent,
   ]);
 
-  // Dialog cài đặt / cập nhật tài khoản nhận quỹ
+  // Dialog cập nhật tài khoản nhận quỹ nhanh
   const [bankDialogOpen, setBankDialogOpen] = React.useState(false);
   const [bankBin, setBankBin] = React.useState(goal.bank_bin ?? "");
   const [bankAccountNo, setBankAccountNo] = React.useState(
@@ -209,9 +243,44 @@ export function SimpleGoalView({
   const [savingBank, setSavingBank] = React.useState(false);
   const [bankError, setBankError] = React.useState<string | null>(null);
 
+  // Dialog Cài đặt quỹ (Edit / Archive / Delete / Leave)
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [editName, setEditName] = React.useState(goal.name);
+  const [editDesc, setEditDesc] = React.useState(goal.description ?? "");
+  const [editTarget, setEditTarget] = React.useState(Number(goal.target_amount));
+  const [editCategory, setEditCategory] = React.useState<DreamCategory>(
+    dream.id
+  );
+  const [editCover, setEditCover] = React.useState(
+    resolveGoalCover(goal.cover_image, goal.category)
+  );
+  const [editBankBin, setEditBankBin] = React.useState(goal.bank_bin ?? "");
+  const [editBankNo, setEditBankNo] = React.useState(goal.bank_account_no ?? "");
+  const [editBankName, setEditBankName] = React.useState(
+    goal.bank_account_name ?? ""
+  );
+  const [savingSettings, setSavingSettings] = React.useState(false);
+  const [settingsError, setSettingsError] = React.useState<string | null>(null);
+  const [statusUpdating, setStatusUpdating] = React.useState(false);
+
+  // Dialog xác nhận xóa quỹ (OWNER nhập đúng tên quỹ)
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const [confirmDeleteName, setConfirmDeleteName] = React.useState("");
+  const [deletingGoal, setDeletingGoal] = React.useState(false);
+
+  // Dialog xác nhận rời quỹ (non-OWNER)
+  const [leaveDialogOpen, setLeaveDialogOpen] = React.useState(false);
+  const [leavingGoal, setLeavingGoal] = React.useState(false);
+
+  // Dialog xác nhận gỡ thành viên (OWNER)
+  const [removeTarget, setRemoveTarget] =
+    React.useState<SimpleMemberCardData | null>(null);
+  const [removingMember, setRemovingMember] = React.useState(false);
+
   // Dialog mời người nhà
   const [inviteOpen, setInviteOpen] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
+  const [copiedLink, setCopiedLink] = React.useState(false);
+  const [copiedCode, setCopiedCode] = React.useState(false);
 
   // Dialog sửa mức góp dự kiến/tháng của chính mình
   const [editTargetOpen, setEditTargetOpen] = React.useState(false);
@@ -240,7 +309,6 @@ export function SimpleGoalView({
     "ALL" | LedgerEntryStatus
   >("ALL");
 
-  // Feedback & action state
   const [reviewingId, setReviewingId] = React.useState<string | null>(null);
   const [updatingRoleUserId, setUpdatingRoleUserId] = React.useState<
     string | null
@@ -269,11 +337,162 @@ export function SimpleGoalView({
     return entries.filter((e) => e.user_id === selectedMember.userId);
   }, [entries, selectedMember]);
 
-  const handleCopyInvite = async () => {
+  const openSettingsDialog = () => {
+    setEditName(goal.name);
+    setEditDesc(goal.description ?? "");
+    setEditTarget(Number(goal.target_amount));
+    setEditCategory(dream.id);
+    setEditCover(resolveGoalCover(goal.cover_image, goal.category));
+    setEditBankBin(goal.bank_bin ?? "");
+    setEditBankNo(goal.bank_account_no ?? "");
+    setEditBankName(goal.bank_account_name ?? "");
+    setSettingsError(null);
+    setSettingsOpen(true);
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setSettingsError(null);
+
+    const bankInfo = findBankByBin(editBankBin);
+    const result = await updateGoalSettingsAction({
+      goalId: goal.id,
+      name: editName,
+      description: editDesc,
+      targetAmount: editTarget,
+      category: editCategory,
+      coverImage: editCover,
+      bankBin: editBankBin || undefined,
+      bankName: bankInfo?.name,
+      bankAccountNo: editBankNo || undefined,
+      bankAccountName: editBankName || undefined,
+    });
+
+    setSavingSettings(false);
+
+    if (result.status === "error") {
+      const firstErr = result.fieldErrors
+        ? Object.values(result.fieldErrors)[0]
+        : undefined;
+      const msg = firstErr ?? result.message ?? "Không lưu được cài đặt.";
+      setSettingsError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setSettingsOpen(false);
+    toast.success("Đã lưu cài đặt quỹ!");
+    router.refresh();
+  };
+
+  const handleToggleArchive = async () => {
+    setStatusUpdating(true);
+    const nextStatus = isArchived ? "ACTIVE" : "ARCHIVED";
+    const result = await updateGoalStatusAction({
+      goalId: goal.id,
+      status: nextStatus,
+    });
+    setStatusUpdating(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Không thể đổi trạng thái quỹ.");
+      return;
+    }
+
+    setSettingsOpen(false);
+    toast.success(
+      nextStatus === "ARCHIVED"
+        ? "Đã chuyển quỹ vào mục Đã lưu trữ."
+        : "Đã mở lại quỹ!"
+    );
+    router.refresh();
+  };
+
+  const handleDeleteGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeletingGoal(true);
+    const result = await deleteGoalAction({
+      goalId: goal.id,
+      confirmName: confirmDeleteName,
+    });
+    setDeletingGoal(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Không thể xóa quỹ.");
+      return;
+    }
+
+    toast.success("Đã xóa vĩnh viễn quỹ.");
+    router.push("/dashboard");
+    router.refresh();
+  };
+
+  const handleLeaveGoal = async () => {
+    setLeavingGoal(true);
+    const result = await leaveGoalAction({ goalId: goal.id });
+    setLeavingGoal(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Không thể rời khỏi quỹ.");
+      return;
+    }
+
+    toast.success("Bạn đã rời khỏi quỹ.");
+    router.push("/dashboard");
+    router.refresh();
+  };
+
+  const handleRemoveMember = async () => {
+    if (!removeTarget) {
+      return;
+    }
+    setRemovingMember(true);
+    const result = await removeMemberAction({
+      goalId: goal.id,
+      targetUserId: removeTarget.userId,
+    });
+    setRemovingMember(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Không thể gỡ thành viên.");
+      return;
+    }
+
+    setRemoveTarget(null);
+    toast.success(`Đã gỡ ${removeTarget.fullName} khỏi quỹ.`);
+    router.refresh();
+  };
+
+  const handleCopyInviteLink = async () => {
+    await copyText(inviteLink);
+    setCopiedLink(true);
+    toast.success("Đã sao chép link mời 1 chạm!");
+    window.setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const handleShareInviteLink = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: `Mời vào quỹ ${goal.name} trên CoNest`,
+          text: `Bấm vào link để cùng tham gia quỹ "${goal.name}" nhé:`,
+          url: inviteLink,
+        });
+        return;
+      } catch {
+        // Người dùng bấm hủy chia sẻ
+        return;
+      }
+    }
+    await handleCopyInviteLink();
+  };
+
+  const handleCopyInviteCode = async () => {
     await copyText(goal.invite_code);
-    setCopied(true);
+    setCopiedCode(true);
     toast.success("Đã sao chép mã mời!");
-    window.setTimeout(() => setCopied(false), 2000);
+    window.setTimeout(() => setCopiedCode(false), 2000);
   };
 
   const handleCopyAccountNo = async () => {
@@ -449,10 +668,7 @@ export function SimpleGoalView({
         fileInputRef.current.value = "";
       }
       const okMsg = "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền.";
-      setBanner({
-        type: "success",
-        message: okMsg,
-      });
+      setBanner({ type: "success", message: okMsg });
       toast.success(okMsg);
       router.refresh();
     } catch (err) {
@@ -488,10 +704,7 @@ export function SimpleGoalView({
 
     setEditTargetOpen(false);
     const okMsg = "Đã cập nhật mức góp dự kiến mỗi tháng của bạn.";
-    setBanner({
-      type: "success",
-      message: okMsg,
-    });
+    setBanner({ type: "success", message: okMsg });
     toast.success(okMsg);
     router.refresh();
   };
@@ -513,10 +726,7 @@ export function SimpleGoalView({
 
     if (result.status === "error") {
       const msg = result.message ?? "Không thể cập nhật trạng thái.";
-      setBanner({
-        type: "error",
-        message: msg,
-      });
+      setBanner({ type: "error", message: msg });
       toast.error(msg);
       return;
     }
@@ -525,10 +735,7 @@ export function SimpleGoalView({
       decision === "VERIFIED"
         ? "Đã xác nhận nhận được tiền!"
         : "Đã từ chối khoản này.";
-    setBanner({
-      type: "success",
-      message: okMsg,
-    });
+    setBanner({ type: "success", message: okMsg });
     toast.success(okMsg);
     router.refresh();
   };
@@ -550,18 +757,12 @@ export function SimpleGoalView({
 
     if (result.status === "error") {
       const msg = result.message ?? "Không đổi được quyền.";
-      setBanner({
-        type: "error",
-        message: msg,
-      });
+      setBanner({ type: "error", message: msg });
       toast.error(msg);
       return;
     }
 
-    setBanner({
-      type: "success",
-      message: "Đã cập nhật vai trò thành viên.",
-    });
+    setBanner({ type: "success", message: "Đã cập nhật vai trò thành viên." });
     toast.success("Đã cập nhật vai trò thành viên.");
     router.refresh();
   };
@@ -621,86 +822,105 @@ export function SimpleGoalView({
 
   return (
     <div className="space-y-6">
-      {banner && (
-        <div
-          className={cn(
-            "rounded-xl border p-3.5 text-sm font-medium flex items-start justify-between gap-2",
-            banner.type === "success"
-              ? "border-primary/30 bg-primary/10 text-primary"
-              : "border-destructive/30 bg-destructive/10 text-destructive"
-          )}
+      {/* BANNER ẢNH BÌA ĐẦU TRANG */}
+      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 bg-white">
+        <GoalCoverBanner
+          coverImage={goal.cover_image}
+          category={goal.category}
+          alt={goal.name}
+          className="h-52 sm:h-64"
         >
-          <span className="flex items-start gap-2">
-            {banner.type === "success" ? (
-              <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
-            )}
-            {banner.message}
-          </span>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            aria-label="Đóng thông báo"
-            className="opacity-70 hover:opacity-100"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      )}
-
-      {/* PHẦN 1: THẺ TỔNG QUAN */}
-      <Card className="rounded-2xl shadow-sm border-primary/20 bg-gradient-to-br from-emerald-50/90 via-card to-card">
-        <CardContent className="p-5 sm:p-6 space-y-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-muted-foreground">
-                Cả nhà đã gom được
-              </p>
-              <Badge className="text-sm font-bold h-7 px-3 tabular-nums">
-                {progressPercent.toLocaleString("vi-VN")}%
+          {/* Huy hiệu góc trên trái & nút Cài đặt góc trên phải */}
+          <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge className="bg-white/92 text-slate-900 border-0 backdrop-blur-xs text-xs font-semibold shadow-xs">
+                {dream.shortLabel}
               </Badge>
-            </div>
-
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums">
-              <span className="text-3xl sm:text-4xl font-bold text-primary">
-                {formatVND(verifiedBalance)}
-              </span>
-              <span className="text-base text-muted-foreground">
-                / {formatVND(targetAmount)}
-              </span>
-            </div>
-
-            <div className="h-4 w-full rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full rounded-full bg-primary transition-all duration-500"
-                style={{ width: `${clampedPercent}%` }}
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm">
-              <CalendarClock className="size-4 text-primary shrink-0" />
-              {monthsRemaining === 0 ? (
-                <span className="font-bold text-primary">
-                  Chúc mừng cả nhà đã đạt đủ mục tiêu!
-                </span>
-              ) : monthsRemaining !== null ? (
-                <span className="text-foreground">
-                  Dự kiến còn khoảng{" "}
-                  <strong className="text-primary">
-                    {formatSimpleDuration(monthsRemaining)}
-                  </strong>{" "}
-                  <span className="text-muted-foreground tabular-nums">
-                    (cả nhà góp {formatVND(totalMonthlyTarget)}/tháng)
-                  </span>
-                </span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Nhập mức góp dự kiến mỗi tháng bên dưới để ước tính ngày hoàn
-                  thành.
-                </span>
+              <Badge
+                variant={currentUserRole === "OWNER" ? "default" : "secondary"}
+                className="text-xs font-semibold shadow-xs"
+              >
+                {ROLE_LABELS[currentUserRole]}
+              </Badge>
+              {isArchived && (
+                <Badge className="bg-slate-900/85 text-white border-0 text-xs font-semibold">
+                  Đã lưu trữ
+                </Badge>
               )}
             </div>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={openSettingsDialog}
+              className="h-9 rounded-full bg-white/92 hover:bg-white text-slate-900 font-semibold shadow-sm px-3"
+              aria-label="Cài đặt quỹ"
+            >
+              <Settings className="size-4" />
+              <span className="hidden sm:inline">Cài đặt quỹ</span>
+            </Button>
+          </div>
+
+          {/* Tên quỹ & thanh tiến độ nổi bật ở đáy ảnh */}
+          <div className="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-6 space-y-2.5 text-white">
+            <div className="space-y-1">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow-sm leading-tight">
+                {goal.name}
+              </h1>
+              {goal.description && (
+                <p className="text-xs sm:text-sm text-white/90 line-clamp-1 drop-shadow-xs">
+                  {goal.description}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                <span className="text-lg sm:text-xl font-bold drop-shadow-sm">
+                  {formatVND(verifiedBalance)}{" "}
+                  <span className="text-xs sm:text-sm font-medium text-white/85">
+                    / {formatVND(targetAmount)}
+                  </span>
+                </span>
+                <span className="text-sm sm:text-base font-bold drop-shadow-sm">
+                  {progressPercent.toLocaleString("vi-VN")}%
+                </span>
+              </div>
+              <div className="h-3 w-full rounded-full bg-white/30 backdrop-blur-xs overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                  style={{ width: `${clampedPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </GoalCoverBanner>
+
+        {/* Thanh ước tính thời gian & 2 nút hành động chính */}
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <CalendarClock className="size-4 text-primary shrink-0" />
+            {monthsRemaining === 0 ? (
+              <span className="font-bold text-primary">
+                Chúc mừng cả nhà đã đạt đủ mục tiêu!
+              </span>
+            ) : monthsRemaining !== null ? (
+              <span className="text-foreground">
+                Dự kiến còn khoảng{" "}
+                <strong className="text-primary">
+                  {formatSimpleDuration(monthsRemaining)}
+                </strong>{" "}
+                <span className="text-muted-foreground tabular-nums">
+                  (cả nhà góp {formatVND(totalMonthlyTarget)}/tháng)
+                </span>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">
+                Nhập mức góp dự kiến mỗi tháng bên dưới để ước tính ngày hoàn
+                thành.
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -735,6 +955,34 @@ export function SimpleGoalView({
           </div>
         </CardContent>
       </Card>
+
+      {banner && (
+        <div
+          className={cn(
+            "rounded-xl border p-3.5 text-sm font-medium flex items-start justify-between gap-2",
+            banner.type === "success"
+              ? "border-primary/30 bg-primary/10 text-primary"
+              : "border-destructive/30 bg-destructive/10 text-destructive"
+          )}
+        >
+          <span className="flex items-start gap-2">
+            {banner.type === "success" ? (
+              <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+            )}
+            {banner.message}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Đóng thông báo"
+            className="opacity-70 hover:opacity-100"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
 
       {/* THẺ GỌN: TÀI KHOẢN GIỮ QUỸ GIA ĐÌNH */}
       <Card className="rounded-2xl shadow-sm">
@@ -791,9 +1039,7 @@ export function SimpleGoalView({
                 className="h-9 rounded-xl text-xs sm:text-sm font-semibold"
               >
                 <QrCode className="size-3.5" />
-                {hasBankAccount
-                  ? "Cập nhật tài khoản nhận quỹ"
-                  : "Cập nhật tài khoản nhận quỹ"}
+                Cập nhật tài khoản nhận quỹ
               </Button>
             )}
           </div>
@@ -822,7 +1068,7 @@ export function SimpleGoalView({
                   )
                 : 0;
             const initial = (member.fullName.trim()[0] ?? "N").toUpperCase();
-            const canChangeRole =
+            const canManageMember =
               isOwner && !isMe && member.role !== "OWNER";
 
             return (
@@ -909,33 +1155,46 @@ export function SimpleGoalView({
                     )}
                   </div>
 
-                  {canChangeRole && (
+                  {canManageMember && (
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
                       <span className="text-xs text-muted-foreground">
                         Quyền hạn
                       </span>
-                      {updatingRoleUserId === member.userId ? (
-                        <Loader2 className="size-4 animate-spin text-primary" />
-                      ) : (
-                        <select
-                          aria-label={`Đổi quyền của ${member.fullName}`}
-                          value={member.role}
-                          onChange={(e) =>
-                            handleRoleChange(
-                              member.userId,
-                              e.target.value as
-                                | "TREASURER"
-                                | "MEMBER"
-                                | "VIEWER"
-                            )
-                          }
-                          className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-semibold"
+                      <div className="flex items-center gap-1.5">
+                        {updatingRoleUserId === member.userId ? (
+                          <Loader2 className="size-4 animate-spin text-primary" />
+                        ) : (
+                          <select
+                            aria-label={`Đổi quyền của ${member.fullName}`}
+                            value={member.role}
+                            onChange={(e) =>
+                              handleRoleChange(
+                                member.userId,
+                                e.target.value as
+                                  | "TREASURER"
+                                  | "MEMBER"
+                                  | "VIEWER"
+                              )
+                            }
+                            className="h-8 rounded-lg border border-input bg-card px-2 text-xs font-semibold"
+                          >
+                            <option value="TREASURER">Thủ quỹ</option>
+                            <option value="MEMBER">Thành viên</option>
+                            <option value="VIEWER">Chỉ xem (ba mẹ)</option>
+                          </select>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          title={`Gỡ ${member.fullName} khỏi quỹ`}
+                          aria-label={`Gỡ ${member.fullName} khỏi quỹ`}
+                          onClick={() => setRemoveTarget(member)}
+                          className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         >
-                          <option value="TREASURER">Thủ quỹ</option>
-                          <option value="MEMBER">Thành viên</option>
-                          <option value="VIEWER">Chỉ xem (ba mẹ)</option>
-                        </select>
-                      )}
+                          <UserMinus className="size-3.5" />
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </CardContent>
@@ -1119,7 +1378,7 @@ export function SimpleGoalView({
         </CardContent>
       </Card>
 
-      {/* Dialog 1: Ghi nhận đóng góp (Luồng 3 bước + VietQR) */}
+      {/* Dialog: Ghi nhận đóng góp (3 bước + VietQR) */}
       <Dialog
         open={contributeOpen}
         onOpenChange={(nextOpen) => {
@@ -1137,7 +1396,6 @@ export function SimpleGoalView({
             </DialogDescription>
           </DialogHeader>
 
-          {/* Hướng dẫn 3 bước nhỏ gọn */}
           <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 border border-border/70 p-2.5 text-[11px] leading-snug">
             <div className="space-y-0.5">
               <span className="font-bold text-primary block">Bước 1</span>
@@ -1180,7 +1438,6 @@ export function SimpleGoalView({
               />
             </div>
 
-            {/* Khối VietQR tự động */}
             {hasBankAccount && vietQrUrl ? (
               <div className="rounded-2xl border border-primary/25 bg-emerald-50/50 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -1395,7 +1652,462 @@ export function SimpleGoalView({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: Cập nhật tài khoản ngân hàng nhận quỹ */}
+      {/* Dialog: Mời người nhà (Ưu tiên Link mời 1 chạm + Zalo Share) */}
+      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Mời người nhà vào quỹ</DialogTitle>
+            <DialogDescription>
+              Gửi link mời qua Zalo hoặc tin nhắn — người nhà bấm vào là thấy
+              ngay tên quỹ &amp; ảnh bìa ước mơ để tham gia trong 1 chạm.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-primary/25 bg-emerald-50/70 p-4 space-y-3">
+              <p className="text-xs font-bold text-primary flex items-center gap-1.5">
+                <Link2 className="size-4" />
+                Link mời 1 chạm (Khuyên dùng)
+              </p>
+              <div className="rounded-xl border border-border bg-white px-3 py-2.5 text-xs font-mono text-foreground break-all select-all">
+                {inviteLink}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={handleCopyInviteLink}
+                  className="h-11 text-sm font-bold"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="size-4" />
+                      Đã sao chép link
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-4" />
+                      Sao chép link
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={handleShareInviteLink}
+                  className="h-11 text-sm font-bold bg-white"
+                >
+                  <Share2 className="size-4" />
+                  Chia sẻ ngay
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-dashed border-border px-4 py-3">
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Hoặc nhập mã 8 ký tự
+                </p>
+                <p className="text-lg font-mono font-bold tracking-[0.18em] text-foreground select-all">
+                  {goal.invite_code}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleCopyInviteCode}
+                className="h-9 text-xs font-semibold"
+              >
+                {copiedCode ? (
+                  <>
+                    <Check className="size-3.5 text-primary" />
+                    Đã chép
+                  </>
+                ) : (
+                  <>
+                    <Copy className="size-3.5" />
+                    Chép mã
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Cài đặt quỹ */}
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Cài đặt quỹ</DialogTitle>
+            <DialogDescription>
+              {canConfirm
+                ? "Chỉnh sửa thông tin ước mơ, tài khoản VietQR hoặc trạng thái quỹ."
+                : "Quản lý việc tham gia quỹ của bạn."}
+            </DialogDescription>
+          </DialogHeader>
+
+          {canConfirm ? (
+            <div className="space-y-5">
+              <form onSubmit={handleSaveSettings} className="space-y-4">
+                {settingsError && (
+                  <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                    {settingsError}
+                  </div>
+                )}
+
+                <CoverPicker
+                  category={editCategory}
+                  coverImage={editCover}
+                  onChange={(next) => {
+                    setEditCategory(next.category);
+                    setEditCover(next.coverImage);
+                  }}
+                />
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-name" className="text-sm font-semibold">
+                    Tên quỹ *
+                  </Label>
+                  <Input
+                    id="set-name"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="h-11"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-target" className="text-sm font-semibold">
+                    Số tiền mục tiêu (VNĐ) *
+                  </Label>
+                  <MoneyInput
+                    id="set-target"
+                    value={editTarget}
+                    onChange={setEditTarget}
+                    preset="goal"
+                    className="h-11 font-bold"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-desc" className="text-sm font-semibold">
+                    Mô tả ngắn
+                  </Label>
+                  <Input
+                    id="set-desc"
+                    value={editDesc}
+                    onChange={(e) => setEditDesc(e.target.value)}
+                    className="h-11"
+                  />
+                </div>
+
+                <Separator />
+
+                <div className="space-y-3">
+                  <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                    <Landmark className="size-4 text-primary" />
+                    Tài khoản ngân hàng nhận quỹ (VietQR)
+                  </p>
+                  <div className="space-y-1">
+                    <Label htmlFor="set-bank-bin" className="text-xs font-semibold">
+                      Ngân hàng
+                    </Label>
+                    <select
+                      id="set-bank-bin"
+                      value={editBankBin}
+                      onChange={(e) => setEditBankBin(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium"
+                    >
+                      <option value="">-- Không gắn tài khoản --</option>
+                      {VIETNAM_BANKS.map((bank) => (
+                        <option key={bank.bin} value={bank.bin}>
+                          {bank.name} ({bank.shortName})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="set-bank-no" className="text-xs font-semibold">
+                        Số tài khoản
+                      </Label>
+                      <Input
+                        id="set-bank-no"
+                        inputMode="numeric"
+                        value={editBankNo}
+                        onChange={(e) => setEditBankNo(e.target.value)}
+                        className="h-10 tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="set-bank-name" className="text-xs font-semibold">
+                        Tên chủ tài khoản
+                      </Label>
+                      <Input
+                        id="set-bank-name"
+                        value={editBankName}
+                        onChange={(e) =>
+                          setEditBankName(e.target.value.toUpperCase())
+                        }
+                        className="h-10 uppercase"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="w-full h-11 font-bold rounded-xl"
+                >
+                  {savingSettings ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Đang lưu...
+                    </>
+                  ) : (
+                    "Lưu thay đổi"
+                  )}
+                </Button>
+              </form>
+
+              <Separator />
+
+              {/* Lưu trữ / Mở lại quỹ */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-foreground">
+                    {isArchived ? "Mở lại quỹ" : "Lưu trữ quỹ"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {isArchived
+                      ? "Đưa quỹ quay lại danh sách Đang thực hiện."
+                      : "Cất gọn quỹ đã hoàn thành mà vẫn giữ nguyên lịch sử."}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={statusUpdating}
+                  onClick={handleToggleArchive}
+                  className="h-9 bg-card shrink-0 font-semibold"
+                >
+                  {statusUpdating ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : isArchived ? (
+                    <>
+                      <RotateCcw className="size-4" />
+                      Mở lại quỹ
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="size-4" />
+                      Lưu trữ quỹ
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Vùng đỏ dành riêng cho OWNER */}
+              {isOwner ? (
+                <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 space-y-2.5">
+                  <p className="text-sm font-bold text-destructive">
+                    Xóa vĩnh viễn quỹ
+                  </p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Thao tác này xóa toàn bộ dữ liệu và lịch sử đóng góp của quỹ
+                    và không thể hoàn tác.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => {
+                      setConfirmDeleteName("");
+                      setDeleteDialogOpen(true);
+                    }}
+                    className="h-9 font-semibold"
+                  >
+                    <Trash2 className="size-4" />
+                    Xóa vĩnh viễn quỹ
+                  </Button>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 flex items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    Bạn có thể rời khỏi quỹ này bất cứ lúc nào.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setLeaveDialogOpen(true)}
+                    className="h-9 border-destructive/40 text-destructive hover:bg-destructive/10 shrink-0 font-semibold"
+                  >
+                    <LogOut className="size-4" />
+                    Rời khỏi quỹ
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm text-muted-foreground leading-relaxed">
+                Bạn đang tham gia với vai trò{" "}
+                <strong className="text-foreground">
+                  {ROLE_LABELS[currentUserRole]}
+                </strong>
+                . Nếu không muốn theo dõi quỹ này nữa, bạn có thể rời khỏi quỹ.
+              </div>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setLeaveDialogOpen(true)}
+                className="w-full h-11 font-bold"
+              >
+                <LogOut className="size-4" />
+                Rời khỏi quỹ
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Xác nhận Xóa vĩnh viễn quỹ (bắt buộc nhập đúng tên quỹ) */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive">
+              Xác nhận xóa vĩnh viễn quỹ
+            </DialogTitle>
+            <DialogDescription>
+              Để tránh bấm nhầm, vui lòng nhập chính xác tên quỹ{" "}
+              <strong className="text-foreground">{goal.name}</strong> bên dưới.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleDeleteGoal} className="space-y-4">
+            <Input
+              placeholder={goal.name}
+              value={confirmDeleteName}
+              onChange={(e) => setConfirmDeleteName(e.target.value)}
+              className="h-11"
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteDialogOpen(false)}
+                disabled={deletingGoal}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={
+                  deletingGoal || confirmDeleteName.trim() !== goal.name.trim()
+                }
+                className="font-bold"
+              >
+                {deletingGoal ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Đang xóa...
+                  </>
+                ) : (
+                  "Xóa vĩnh viễn"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Xác nhận Rời khỏi quỹ */}
+      <Dialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Rời khỏi quỹ này?</DialogTitle>
+            <DialogDescription>
+              Bạn sẽ không còn thấy quỹ <strong>{goal.name}</strong> trên trang
+              chủ của mình (có thể tham gia lại bằng link mời nếu cần).
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLeaveDialogOpen(false)}
+              disabled={leavingGoal}
+            >
+              Ở lại
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={leavingGoal}
+              onClick={handleLeaveGoal}
+              className="font-bold"
+            >
+              {leavingGoal ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                "Xác nhận rời quỹ"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Xác nhận gỡ thành viên (OWNER) */}
+      <Dialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setRemoveTarget(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Gỡ {removeTarget?.fullName} khỏi quỹ?</DialogTitle>
+            <DialogDescription>
+              Người này sẽ không còn quyền xem hay đóng góp vào quỹ{" "}
+              <strong>{goal.name}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRemoveTarget(null)}
+              disabled={removingMember}
+            >
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={removingMember}
+              onClick={handleRemoveMember}
+              className="font-bold"
+            >
+              {removingMember ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                "Gỡ khỏi quỹ"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Cập nhật tài khoản ngân hàng nhận quỹ (nhanh) */}
       <Dialog open={bankDialogOpen} onOpenChange={setBankDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1495,43 +2207,7 @@ export function SimpleGoalView({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog 2: Mời người nhà */}
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg">Mời người nhà vào quỹ</DialogTitle>
-            <DialogDescription>
-              Gửi mã này cho người thân. Họ vào mục{" "}
-              <strong>Nhập mã vào quỹ</strong> là tham gia được ngay.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 py-5 text-center">
-            <p className="text-3xl font-mono font-bold tracking-[0.2em] text-primary select-all">
-              {goal.invite_code}
-            </p>
-          </div>
-          <Button
-            type="button"
-            size="lg"
-            onClick={handleCopyInvite}
-            className="w-full h-12 text-base font-bold"
-          >
-            {copied ? (
-              <>
-                <Check className="size-5" />
-                Đã sao chép mã mời
-              </>
-            ) : (
-              <>
-                <Copy className="size-5" />
-                Sao chép mã mời
-              </>
-            )}
-          </Button>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog 3: Sửa mức góp dự kiến hàng tháng của tôi */}
+      {/* Dialog: Sửa mức góp dự kiến hàng tháng của tôi */}
       <Dialog open={editTargetOpen} onOpenChange={setEditTargetOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
@@ -1593,7 +2269,7 @@ export function SimpleGoalView({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog 4: Lịch sử đóng góp riêng của 1 thành viên */}
+      {/* Dialog: Lịch sử đóng góp riêng của 1 thành viên */}
       <Dialog
         open={Boolean(selectedMember)}
         onOpenChange={(nextOpen) => {
@@ -1710,7 +2386,7 @@ export function SimpleGoalView({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog 5: Xem ảnh chuyển khoản (Signed URL 60s) */}
+      {/* Dialog: Xem ảnh chuyển khoản (Signed URL 60s) */}
       <Dialog
         open={receiptModalOpen}
         onOpenChange={(nextOpen) => {

@@ -40,6 +40,8 @@ const NAV_ITEMS = [
 
 export function AppNav({ displayName }: AppNavProps) {
   const pathname = usePathname();
+  const initial = (displayName?.trim()[0] ?? "B").toUpperCase();
+  const isProfileActive = pathname === "/profile";
 
   return (
     <>
@@ -73,21 +75,35 @@ export function AppNav({ displayName }: AppNavProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
-            {displayName && (
-              <span className="hidden sm:inline-block text-sm font-medium text-muted-foreground max-w-[160px] truncate">
-                {displayName}
+          <div className="flex items-center gap-2">
+            <Link
+              href="/profile"
+              title="Tài khoản của tôi"
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full border px-2 py-1 pr-3 text-sm font-semibold transition-colors",
+                isProfileActive
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border bg-card text-foreground hover:bg-muted/70"
+              )}
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-bold text-primary">
+                {initial}
               </span>
-            )}
+              <span className="hidden sm:inline-block max-w-[130px] truncate">
+                {displayName || "Tài khoản"}
+              </span>
+              <span className="sm:hidden text-xs">Hồ sơ</span>
+            </Link>
+
             <form action={signOutAction}>
               <Button
                 type="submit"
                 variant="outline"
                 size="sm"
-                className="h-9 bg-card text-sm font-medium"
+                className="h-9 bg-card text-sm font-medium px-2.5 sm:px-3"
               >
                 <LogOut className="size-4" />
-                <span>Đăng xuất</span>
+                <span className="hidden sm:inline">Đăng xuất</span>
               </Button>
             </form>
           </div>

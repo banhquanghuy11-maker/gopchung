@@ -11,14 +11,16 @@ export const metadata: Metadata = {
 async function LoginContent({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   const params = await searchParams;
   const nextPath = typeof params.next === "string" ? params.next : undefined;
+  const authError = typeof params.error === "string" ? params.error : undefined;
   return (
     <LoginForm
       supabaseConfigured={isSupabaseConfigured()}
       nextPath={nextPath}
+      authError={authError}
     />
   );
 }
@@ -26,7 +28,7 @@ async function LoginContent({
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
 }) {
   return (
     <AuthShell
@@ -35,7 +37,7 @@ export default function LoginPage({
     >
       <Suspense
         fallback={
-          <div className="h-[340px] rounded-xl border border-border bg-card animate-pulse" />
+          <div className="h-[380px] rounded-2xl border border-border bg-card animate-pulse" />
         }
       >
         <LoginContent searchParams={searchParams} />

@@ -23,23 +23,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/money-input";
+import { CoverPicker } from "@/components/goals/cover-picker";
 import { useToast } from "@/components/toast-provider";
 import { createGoalAction } from "@/app/goals/actions";
 import { VIETNAM_BANKS, findBankByBin } from "@/lib/banks";
-
-const TARGET_CHIPS = [
-  { label: "300 tr", value: 300_000_000 },
-  { label: "500 tr", value: 500_000_000 },
-  { label: "1 tỷ", value: 1_000_000_000 },
-  { label: "1,5 tỷ", value: 1_500_000_000 },
-];
+import type { DreamCategory } from "@/lib/dreams";
 
 export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = React.useState(false);
   const [name, setName] = React.useState("");
-  const [targetAmount, setTargetAmount] = React.useState(1_000_000_000);
+  const [category, setCategory] = React.useState<DreamCategory>("house");
+  const [coverImage, setCoverImage] = React.useState("/covers/house.png");
+  const [targetAmount, setTargetAmount] = React.useState(1_100_000_000);
   const [description, setDescription] = React.useState("");
   const [showBankSection, setShowBankSection] = React.useState(false);
   const [bankBin, setBankBin] = React.useState("");
@@ -63,6 +60,8 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
       name,
       targetAmount,
       description,
+      category,
+      coverImage,
       inflationRate: 0,
       expectedYieldRate: 0,
       bankBin: bankBin || undefined,
@@ -84,7 +83,9 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
     toast.success("Đã tạo quỹ gia đình mới!");
     setOpen(false);
     setName("");
-    setTargetAmount(1_000_000_000);
+    setCategory("house");
+    setCoverImage("/covers/house.png");
+    setTargetAmount(1_100_000_000);
     setDescription("");
     setShowBankSection(false);
     setBankBin("");
@@ -124,12 +125,12 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
         Tạo quỹ mới
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg">Tạo quỹ gia đình mới</DialogTitle>
           <DialogDescription>
-            Chỉ cần 3 thông tin đơn giản là xong. Tạo xong sẽ có mã mời để gửi
-            người nhà.
+            Chọn ảnh bìa ước mơ và điền thông tin ngắn gọn. Tạo xong sẽ có link
+            mời 1 chạm gửi Zalo cho người nhà.
           </DialogDescription>
         </DialogHeader>
 
@@ -140,6 +141,19 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
               <span>{errorMessage}</span>
             </div>
           )}
+
+          <CoverPicker
+            category={category}
+            coverImage={coverImage}
+            applySuggestedOnSelect
+            onChange={(next) => {
+              setCategory(next.category);
+              setCoverImage(next.coverImage);
+              if (next.suggestedAmount) {
+                setTargetAmount(next.suggestedAmount);
+              }
+            }}
+          />
 
           <div className="space-y-1.5">
             <Label htmlFor="goal-name" className="text-sm font-semibold">
@@ -166,22 +180,10 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
               id="goal-target"
               value={targetAmount}
               onChange={setTargetAmount}
-              placeholder="1.000.000.000"
+              placeholder="1.100.000.000"
               preset="goal"
               className="h-11 text-base font-bold"
             />
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {TARGET_CHIPS.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  onClick={() => setTargetAmount(chip.value)}
-                  className="h-7 rounded-full border border-border bg-muted/50 px-3 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
             {fieldErrors.targetAmount && (
               <p className="text-xs text-destructive">
                 {fieldErrors.targetAmount}

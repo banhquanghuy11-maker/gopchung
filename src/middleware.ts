@@ -2,8 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/utils/supabase/env";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/goals", "/budget"];
+const PROTECTED_PREFIXES = ["/dashboard", "/goals", "/budget", "/profile"];
 const AUTH_PATHS = ["/login", "/register"];
+
+function getSafeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return "/dashboard";
+  }
+  return raw;
+}
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -35,6 +42,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // QUAN TRỌNG: Gọi getUser() để xác thực JWT và đồng bộ session cookie mới nhất.
+  // Các đường dẫn công khai (/join/*, /forgot-password, /reset-password, /auth/callback, /, /api/health) KHÔNG bị chặn.
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -53,10 +61,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (isAuthPage && user) {
-    const dashboardUrl = request.nextUrl.clone();
-    dashboardUrl.pathname = "/dashboard";
-    dashboardUrl.search = "";
-    return NextResponse.redirect(dashboardUrl);
+    const nextPath = getSafeNextPath(request.nextUrl.searchParams.get("next"));
+    const targetUrl = new URL(nextPath, request.url);
+    return NextResponse.redirect(targetUrl);
   }
 
   return supabaseResponse;

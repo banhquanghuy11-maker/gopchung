@@ -8,7 +8,6 @@ import {
   SimpleGoalView,
   type SimpleMemberCardData,
 } from "@/components/goals/simple-goal-view";
-import { Badge } from "@/components/ui/badge";
 import {
   computeVerifiedBalance,
   computeVerifiedByMember,
@@ -16,7 +15,6 @@ import {
   toMonthYear,
 } from "@/lib/finance/goalHelpers";
 import {
-  ROLE_LABELS,
   type ContributionPhaseRow,
   type GoalMemberRole,
   type GoalRow,
@@ -88,7 +86,7 @@ async function GoalDetailContent({
     supabase
       .from("goals")
       .select(
-        "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name"
+        "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name, category, cover_image"
       )
       .eq("id", goalId)
       .maybeSingle(),
@@ -205,8 +203,8 @@ async function GoalDetailContent({
     <div className="min-h-screen flex flex-col bg-background">
       <AppNav displayName={displayName} />
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-5">
-        <div className="space-y-2">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-4">
+        <div className="space-y-2.5">
           <Link
             href="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
@@ -214,21 +212,6 @@ async function GoalDetailContent({
             <ArrowLeft className="size-4" />
             Về danh sách quỹ
           </Link>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              {goal.name}
-            </h1>
-            <Badge
-              variant={currentUserRole === "OWNER" ? "default" : "secondary"}
-              className="text-xs font-semibold"
-            >
-              {ROLE_LABELS[currentUserRole]}
-            </Badge>
-          </div>
-          {goal.description && (
-            <p className="text-sm text-muted-foreground">{goal.description}</p>
-          )}
           <p className="text-xs sm:text-sm font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 rounded-xl px-3.5 py-2 leading-relaxed">
             CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
             khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.

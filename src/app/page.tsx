@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CheckCircle2, HeartHandshake, Lock, Users } from "lucide-react";
+import { HeartHandshake, Landmark, Lock, Sparkles } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
-import { SimpleCalculator } from "@/components/simple-calculator";
+import { HomeDreamExperience } from "@/components/home-dream-experience";
 import { buttonVariants } from "@/components/ui/button";
 import { isSupabaseConfigured } from "@/utils/supabase/env";
 import { createClient } from "@/utils/supabase/server";
@@ -32,7 +32,7 @@ async function HomeHeaderNav() {
         href="/dashboard"
         className={cn(
           buttonVariants({ variant: "default" }),
-          "h-10 px-4 text-sm font-bold shadow-sm"
+          "h-10 px-4 text-sm font-bold shadow-sm rounded-xl"
         )}
       >
         Vào quỹ của tôi
@@ -46,7 +46,7 @@ async function HomeHeaderNav() {
         href="/login"
         className={cn(
           buttonVariants({ variant: "ghost" }),
-          "h-10 px-3.5 text-sm font-semibold"
+          "h-10 px-3.5 text-sm font-semibold rounded-xl"
         )}
       >
         Đăng nhập
@@ -55,7 +55,7 @@ async function HomeHeaderNav() {
         href="/register"
         className={cn(
           buttonVariants({ variant: "default" }),
-          "h-10 px-4 text-sm font-bold shadow-sm"
+          "h-10 px-4 text-sm font-bold shadow-sm rounded-xl"
         )}
       >
         Đăng ký
@@ -64,10 +64,10 @@ async function HomeHeaderNav() {
   );
 }
 
-async function HomeCalculatorSlot() {
+async function HomeExperienceSlot() {
   const loggedIn = await getIsLoggedIn();
   return (
-    <SimpleCalculator
+    <HomeDreamExperience
       ctaHref={loggedIn ? "/dashboard" : "/register"}
       ctaLabel={
         loggedIn
@@ -80,89 +80,102 @@ async function HomeCalculatorSlot() {
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <BrandLogo showSubtitle />
           <Suspense
-            fallback={<div className="h-10 w-28 rounded-lg bg-muted/50" />}
+            fallback={<div className="h-10 w-28 rounded-xl bg-slate-100" />}
           >
             <HomeHeaderNav />
           </Suspense>
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 py-7 sm:py-10 space-y-7">
-        {/* Giới thiệu ngắn gọn, thân thiện */}
-        <section className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-primary">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-8 sm:py-12 space-y-12">
+        {/* Hero thoáng, hiện đại, tương phản rõ */}
+        <section className="text-center space-y-4 max-w-2xl mx-auto">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-emerald-800">
             <HeartHandshake className="size-4" />
-            Dành cho gia đình, anh chị em &amp; bạn thân
+            Dành cho gia đình, anh chị em &amp; ba mẹ
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground leading-[1.2]">
-            Cả nhà cùng góp tiền, rõ ràng từng người
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.15]">
+            Cả nhà cùng góp tiền,{" "}
+            <span className="text-primary">rõ ràng từng người</span>
           </h1>
-          <p className="text-base text-muted-foreground leading-relaxed">
-            Ghi lại mỗi lần chuyển khoản, xem ngay ai đã đóng bao nhiêu và biết
-            hôm nay mình được tiêu bao nhiêu mỗi ngày.
-          </p>
-          <p className="text-xs sm:text-sm font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 rounded-xl px-4 py-2.5 inline-block leading-relaxed">
-            CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
-            khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.
+          <p className="text-base sm:text-lg text-slate-600 leading-relaxed">
+            Ghi lại mỗi lần chuyển khoản, tự tạo mã VietQR miễn phí, xem rõ ai đã
+            góp bao nhiêu và biết hôm nay mình được tiêu bao nhiêu mỗi ngày.
           </p>
         </section>
 
-        {/* Công cụ tính nhanh 10 giây */}
-        <section>
-          <Suspense
-            fallback={
-              <SimpleCalculator
-                ctaHref="/register"
-                ctaLabel="Bắt đầu tạo quỹ gia đình miễn phí"
-              />
-            }
-          >
-            <HomeCalculatorSlot />
-          </Suspense>
-        </section>
+        {/* 4 thẻ ước mơ + Công cụ tính nhanh 10 giây */}
+        <Suspense
+          fallback={
+            <HomeDreamExperience
+              ctaHref="/register"
+              ctaLabel="Bắt đầu tạo quỹ gia đình miễn phí"
+            />
+          }
+        >
+          <HomeExperienceSlot />
+        </Suspense>
 
-        {/* 3 lợi ích siêu ngắn */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
-          <div className="rounded-2xl border border-border bg-card p-4 space-y-1.5">
-            <Users className="size-5 text-primary" />
-            <p className="font-bold text-sm text-foreground">
-              Ai góp bao nhiêu đều rõ
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Mỗi người một thẻ riêng, bấm vào là xem lại toàn bộ lịch sử và ảnh
-              chuyển khoản.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-4 space-y-1.5">
-            <CheckCircle2 className="size-5 text-primary" />
-            <p className="font-bold text-sm text-foreground">
-              Xác nhận 1 chạm
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Trưởng quỹ bấm xác nhận khi nhận được tiền, không sợ cộng nhầm hay
-              sót khoản.
+        {/* Minh bạch & An tâm */}
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 space-y-6 shadow-xs">
+          <div className="text-center space-y-1.5 max-w-xl mx-auto">
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+              Minh bạch &amp; An tâm
+            </h2>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
+              khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.
             </p>
           </div>
-          <div className="rounded-2xl border border-border bg-card p-4 space-y-1.5">
-            <Lock className="size-5 text-primary" />
-            <p className="font-bold text-sm text-foreground">
-              Chi tiêu cá nhân kín đáo
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Thu nhập và tiền tiêu vặt hằng ngày chỉ mình bạn thấy, không chia
-              sẻ với ai.
-            </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-5 space-y-2">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                <Sparkles className="size-5" />
+              </span>
+              <p className="font-bold text-base text-slate-900">Miễn phí</p>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Tạo quỹ, mời người nhà bằng link 1 chạm và tạo mã VietQR đều
+                không mất phí.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-5 space-y-2">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                <Landmark className="size-5" />
+              </span>
+              <p className="font-bold text-base text-slate-900">
+                Không giữ tiền hộ
+              </p>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Tiền thật nằm an toàn tại tài khoản ngân hàng của gia đình bạn.
+                CoNest chỉ ghi nhận và đối chiếu minh bạch.
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-5 space-y-2">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Lock className="size-5" />
+              </span>
+              <p className="font-bold text-base text-slate-900">
+                Thu nhập cá nhân riêng tư tuyệt đối
+              </p>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Lương tháng và tiền tiêu vặt hằng ngày chỉ mình bạn thấy, không
+                bao giờ chia sẻ sang quỹ chung.
+              </p>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-border/70 bg-card/60">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6 py-5 text-center text-xs text-muted-foreground">
+      <footer className="border-t border-slate-200/80 bg-white">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-5 text-center text-xs text-slate-500">
           © 2026 CoNest — Quỹ mục tiêu chung cho gia đình.
         </div>
       </footer>

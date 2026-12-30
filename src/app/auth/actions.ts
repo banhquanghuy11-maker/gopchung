@@ -1,7 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { loginSchema, registerSchema } from "@/lib/auth/schemas";
+import {
+  loginSchema,
+  registerSchema,
+  updateProfileNameSchema,
+} from "@/lib/auth/schemas";
 import { createClient } from "@/utils/supabase/server";
 import { isSupabaseConfigured } from "@/utils/supabase/env";
 
@@ -146,15 +151,88 @@ export async function signUpAction(
     };
   }
 
-  // Nếu Supabase tắt xác nhận email, session được tạo ngay -> vào thẳng Dashboard.
+  const nextPath = getSafeRedirectPath(
+    typeof formData.get("next") === "string" ? String(formData.get("next")) : null
+  );
+
+  // Nếu Supabase tắt xác nhận email, session được tạo ngay -> quay về đúng trang đích (VD: /join/[code]).
   if (data.session) {
-    redirect("/dashboard");
+    redirect(nextPath);
   }
 
   return {
     status: "success",
     message:
       "Đăng ký thành công! Vui lòng kiểm tra hộp thư email (kể cả mục Thư rác) để xác nhận tài khoản trước khi đăng nhập.",
+  };
+}
+
+export async function updateProfileNameAction(
+  _prevState: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  if (!isSupabaseConfigured()) {
+    return {
+      status: "error",
+      message: "Chưa cấu hình kết nối Supabase.",
+    };
+  }
+
+  const parsed = updateProfileNameSchema.safeParse({
+    fullName: String(formData.get("fullName") ?? ""),
+  });
+
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Tên hiển thị chưa hợp lệ.",
+      fieldErrors: {
+        fullName: parsed.error.issues[0]?.message ?? "Tên hiển thị chưa hợp lệ.",
+      },
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return {
+      status: "error",
+      message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    };
+  }
+
+  const { error: profileError } = await supabase
+    .from("profiles")
+    .upsert({ id: user.id, full_name: parsed.data.fullName }, { onConflict: "id" });
+
+  if (profileError) {
+    return {
+      status: "error",
+      message: `Chưa lưu được tên hiển thị (${profileError.message}).`,
+    };
+  }
+
+  const { error: authError } = await supabase.auth.updateUser({
+    data: { full_name: parsed.data.fullName },
+  });
+
+  if (authError) {
+    return {
+      status: "error",
+      message: `Đã lưu hồ sơ nhưng chưa đồng bộ tài khoản (${authError.message}).`,
+    };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Đã cập nhật tên hiển thị!",
   };
 }
 

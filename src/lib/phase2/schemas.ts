@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EXPENSE_CATEGORIES } from "@/types/database";
+import { isAllowedCoverImage } from "@/lib/dreams";
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const monthYearRegex = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -26,6 +27,68 @@ export const createGoalSchema = z
     inflationRate: z.number().min(0).max(30).optional().default(0),
     expectedYieldRate: z.number().min(0).max(40).optional().default(0),
     startDate: z.string().regex(isoDateRegex).optional(),
+    bankBin: z.string().trim().max(20).optional(),
+    bankName: z.string().trim().max(80).optional(),
+    bankAccountNo: z.string().trim().max(40).optional(),
+    bankAccountName: z.string().trim().max(100).optional(),
+    category: z.enum(["house", "apartment", "car", "dream"]).optional().default("house"),
+    coverImage: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => isAllowedCoverImage(v), "Đường dẫn ảnh bìa không hợp lệ.")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const anyBankField = Boolean(
+      data.bankBin || data.bankAccountNo || data.bankAccountName
+    );
+    if (!anyBankField) {
+      return;
+    }
+    if (!data.bankBin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng chọn ngân hàng.",
+        path: ["bankBin"],
+      });
+    }
+    if (!data.bankAccountNo || data.bankAccountNo.replace(/\s+/g, "").length < 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập số tài khoản hợp lệ.",
+        path: ["bankAccountNo"],
+      });
+    }
+    if (!data.bankAccountName || data.bankAccountName.trim().length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập tên chủ tài khoản.",
+        path: ["bankAccountName"],
+      });
+    }
+  });
+
+export const updateGoalSettingsSchema = z
+  .object({
+    goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+    name: z
+      .string()
+      .trim()
+      .min(2, "Vui lòng nhập tên quỹ (tối thiểu 2 ký tự).")
+      .max(80, "Tên quỹ tối đa 80 ký tự."),
+    description: z.string().trim().max(240, "Mô tả tối đa 240 ký tự.").optional(),
+    targetAmount: z
+      .number()
+      .int("Số tiền mục tiêu phải là số nguyên.")
+      .min(100_000, "Mục tiêu tối thiểu là 100.000 ₫.")
+      .max(500_000_000_000, "Số tiền mục tiêu quá lớn."),
+    category: z.enum(["house", "apartment", "car", "dream"]),
+    coverImage: z
+      .string()
+      .trim()
+      .max(500)
+      .refine((v) => isAllowedCoverImage(v), "Đường dẫn ảnh bìa không hợp lệ."),
     bankBin: z.string().trim().max(20).optional(),
     bankName: z.string().trim().max(80).optional(),
     bankAccountNo: z.string().trim().max(40).optional(),
@@ -60,6 +123,16 @@ export const createGoalSchema = z
       });
     }
   });
+
+export const updateGoalStatusSchema = z.object({
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  status: z.enum(["ACTIVE", "ARCHIVED"]),
+});
+
+export const deleteGoalSchema = z.object({
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  confirmName: z.string().trim().min(1, "Vui lòng nhập đúng tên quỹ để xác nhận."),
+});
 
 export const updateGoalBankSchema = z.object({
   goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),

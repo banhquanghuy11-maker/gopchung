@@ -25,6 +25,18 @@ export interface GoalRow {
   bank_name: string | null;
   bank_account_no: string | null;
   bank_account_name: string | null;
+  category: string;
+  cover_image: string;
+}
+
+export interface GoalPreviewRow {
+  id: string;
+  name: string;
+  description: string | null;
+  target_amount: number;
+  category: string;
+  cover_image: string;
+  member_count: number;
 }
 
 export interface GoalMemberRow {

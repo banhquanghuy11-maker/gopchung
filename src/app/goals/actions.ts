@@ -8,15 +8,19 @@ import {
   createAdjustmentSchema,
   createGoalSchema,
   createLedgerEntrySchema,
+  deleteGoalSchema,
   isValidReceiptPath,
   joinGoalSchema,
   reviewLedgerEntrySchema,
   savePhaseSchema,
   simpleMonthlyTargetSchema,
   updateGoalBankSchema,
+  updateGoalSettingsSchema,
+  updateGoalStatusSchema,
   updateMemberRoleSchema,
 } from "@/lib/phase2/schemas";
 import { findBankByBin, normalizeAccountNo, toTransferAscii } from "@/lib/banks";
+import { getDreamByCategory, resolveGoalCover } from "@/lib/dreams";
 import { toISODateLocal } from "@/lib/finance/goalHelpers";
 import {
   extractFieldErrors,
@@ -70,6 +74,8 @@ export async function createGoalAction(payload: {
   bankName?: string;
   bankAccountNo?: string;
   bankAccountName?: string;
+  category?: "house" | "apartment" | "car" | "dream";
+  coverImage?: string;
 }): Promise<ActionResult<{ goalId: string }>> {
   const auth = await requireAuthenticatedUser();
   if (auth.error || !auth.supabase || !auth.user) {
@@ -88,6 +94,8 @@ export async function createGoalAction(payload: {
   const { supabase, user } = auth;
   const inviteCode = generateInviteCode(8);
   const startDate = parsed.data.startDate ?? toISODateLocal(new Date());
+  const dream = getDreamByCategory(parsed.data.category);
+  const resolvedCover = resolveGoalCover(parsed.data.coverImage, dream.id);
 
   const hasBank = Boolean(
     parsed.data.bankBin &&
@@ -108,6 +116,8 @@ export async function createGoalAction(payload: {
       invite_code: inviteCode,
       status: "ACTIVE",
       created_by: user.id,
+      category: dream.id,
+      cover_image: resolvedCover,
       bank_bin: hasBank ? parsed.data.bankBin!.trim() : null,
       bank_name: hasBank
         ? bankInfo?.name ?? parsed.data.bankName?.trim() ?? null
@@ -162,6 +172,327 @@ export async function createGoalAction(payload: {
     status: "success",
     message: "Tạo quỹ mới thành công!",
     data: { goalId: String(createdGoal.id) },
+  };
+}
+
+export async function updateGoalSettingsAction(payload: {
+  goalId: string;
+  name: string;
+  description?: string;
+  targetAmount: number;
+  category: "house" | "apartment" | "car" | "dream";
+  coverImage: string;
+  bankBin?: string;
+  bankName?: string;
+  bankAccountNo?: string;
+  bankAccountName?: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = updateGoalSettingsSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin quỹ.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có quyền chỉnh sửa quỹ.",
+    };
+  }
+
+  const hasBank = Boolean(
+    parsed.data.bankBin &&
+      parsed.data.bankAccountNo &&
+      parsed.data.bankAccountName
+  );
+  const bankInfo = hasBank ? findBankByBin(parsed.data.bankBin) : null;
+
+  const { error } = await supabase
+    .from("goals")
+    .update({
+      name: parsed.data.name,
+      description: parsed.data.description?.trim() || null,
+      target_amount: parsed.data.targetAmount,
+      category: parsed.data.category,
+      cover_image: resolveGoalCover(parsed.data.coverImage, parsed.data.category),
+      bank_bin: hasBank ? parsed.data.bankBin!.trim() : null,
+      bank_name: hasBank
+        ? bankInfo?.name ?? parsed.data.bankName?.trim() ?? null
+        : null,
+      bank_account_no: hasBank
+        ? normalizeAccountNo(parsed.data.bankAccountNo!)
+        : null,
+      bank_account_name: hasBank
+        ? toTransferAscii(parsed.data.bankAccountName!, 60)
+        : null,
+    })
+    .eq("id", goalId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể cập nhật thông tin quỹ."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Đã lưu cài đặt quỹ!",
+  };
+}
+
+export async function updateGoalStatusAction(payload: {
+  goalId: string;
+  status: "ACTIVE" | "ARCHIVED";
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = updateGoalStatusSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { status: "error", message: "Yêu cầu không hợp lệ." };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, status } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có thể lưu trữ/mở lại quỹ.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("goals")
+    .update({ status })
+    .eq("id", goalId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể đổi trạng thái quỹ."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message:
+      status === "ARCHIVED"
+        ? "Đã chuyển quỹ vào mục Đã lưu trữ."
+        : "Đã mở lại quỹ đang thực hiện!",
+  };
+}
+
+export async function deleteGoalAction(payload: {
+  goalId: string;
+  confirmName: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = deleteGoalSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Thông tin xác nhận chưa hợp lệ.",
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, confirmName } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership || membership.role !== "OWNER") {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ mới có quyền xóa vĩnh viễn quỹ.",
+    };
+  }
+
+  const { data: goal } = await supabase
+    .from("goals")
+    .select("name")
+    .eq("id", goalId)
+    .maybeSingle();
+
+  if (!goal) {
+    return { status: "error", message: "Không tìm thấy quỹ." };
+  }
+
+  if (goal.name.trim() !== confirmName.trim()) {
+    return {
+      status: "error",
+      message: "Tên quỹ nhập lại chưa khớp chính xác.",
+    };
+  }
+
+  const { error } = await supabase.from("goals").delete().eq("id", goalId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể xóa quỹ."),
+    };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Đã xóa vĩnh viễn quỹ.",
+  };
+}
+
+export async function leaveGoalAction(payload: {
+  goalId: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId } = payload;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return { status: "error", message: "Bạn không thuộc quỹ này." };
+  }
+
+  if (membership.role === "OWNER") {
+    return {
+      status: "error",
+      message: "Trưởng quỹ không thể rời quỹ. Hãy xóa quỹ nếu không dùng nữa.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("goal_members")
+    .delete()
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể rời khỏi quỹ."),
+    };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/budget");
+
+  return {
+    status: "success",
+    message: "Bạn đã rời khỏi quỹ.",
+  };
+}
+
+export async function removeMemberAction(payload: {
+  goalId: string;
+  targetUserId: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, targetUserId } = payload;
+
+  if (targetUserId === user.id) {
+    return { status: "error", message: "Không thể tự gỡ chính mình." };
+  }
+
+  const { data: caller } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!caller || caller.role !== "OWNER") {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ mới có quyền gỡ thành viên.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("goal_members")
+    .delete()
+    .eq("goal_id", goalId)
+    .eq("user_id", targetUserId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể gỡ thành viên."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+
+  return {
+    status: "success",
+    message: "Đã gỡ thành viên khỏi quỹ.",
   };
 }
 

@@ -4,27 +4,38 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { signInAction, type AuthActionState } from "@/app/auth/actions";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 
 const INITIAL_STATE: AuthActionState = { status: "idle" };
 
 interface LoginFormProps {
   supabaseConfigured: boolean;
   nextPath?: string;
+  authError?: string;
 }
 
-export function LoginForm({ supabaseConfigured, nextPath }: LoginFormProps) {
+export function LoginForm({
+  supabaseConfigured,
+  nextPath,
+  authError,
+}: LoginFormProps) {
   const [state, formAction, isPending] = React.useActionState(
     signInAction,
     INITIAL_STATE
   );
   const [showPassword, setShowPassword] = React.useState(false);
 
+  const registerHref = nextPath
+    ? `/register?next=${encodeURIComponent(nextPath)}`
+    : "/register";
+
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-2xl shadow-sm">
       <CardContent className="p-5 sm:p-6 space-y-5">
         {!supabaseConfigured && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1 leading-relaxed">
@@ -41,15 +52,31 @@ export function LoginForm({ supabaseConfigured, nextPath }: LoginFormProps) {
           </div>
         )}
 
-        {state.status === "error" && state.message && (
+        {(authError === "callback_failed" ||
+          (state.status === "error" && state.message)) && (
           <div
             role="alert"
             className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs sm:text-sm text-destructive flex items-start gap-2"
           >
             <AlertCircle className="size-4 shrink-0 mt-0.5" />
-            <span>{state.message}</span>
+            <span>
+              {state.status === "error" && state.message
+                ? state.message
+                : "Liên kết xác thực đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại."}
+            </span>
           </div>
         )}
+
+        <GoogleAuthButton
+          nextPath={nextPath}
+          disabled={!supabaseConfigured}
+        />
+
+        <div className="relative flex items-center gap-3 text-xs text-muted-foreground">
+          <Separator className="flex-1" />
+          <span>hoặc bằng email</span>
+          <Separator className="flex-1" />
+        </div>
 
         <form action={formAction} className="space-y-4">
           {nextPath && <input type="hidden" name="next" value={nextPath} />}
@@ -101,11 +128,21 @@ export function LoginForm({ supabaseConfigured, nextPath }: LoginFormProps) {
                 )}
               </button>
             </div>
-            {state.fieldErrors?.password && (
-              <p className="text-xs text-destructive">
-                {state.fieldErrors.password}
-              </p>
-            )}
+            <div className="flex items-center justify-between pt-0.5">
+              {state.fieldErrors?.password ? (
+                <p className="text-xs text-destructive">
+                  {state.fieldErrors.password}
+                </p>
+              ) : (
+                <span />
+              )}
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-primary hover:underline underline-offset-4"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
           </div>
 
           <Button
@@ -130,7 +167,7 @@ export function LoginForm({ supabaseConfigured, nextPath }: LoginFormProps) {
         <p className="text-center text-xs sm:text-sm text-muted-foreground">
           Chưa có tài khoản?{" "}
           <Link
-            href="/register"
+            href={registerHref}
             className="font-semibold text-primary hover:underline underline-offset-4"
           >
             Đăng ký miễn phí
