@@ -4,9 +4,31 @@ import { ToastProvider } from "@/components/toast-provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
 import { GuideProvider } from "@/components/GuideProvider";
+import { CREATOR } from "@/lib/creator";
 import "./globals.css";
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('conest-theme');var isDark=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(isDark){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();`;
+
+const SOFTWARE_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "CoNest",
+  url: CREATOR.siteUrl,
+  applicationCategory: "FinanceApplication",
+  operatingSystem: "Web, iOS, Android",
+  description:
+    "Ứng dụng theo dõi quỹ mục tiêu chung minh bạch cho gia đình, hỗ trợ VietQR miễn phí và quản lý hạn mức chi tiêu hằng ngày riêng tư.",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "VND",
+  },
+  author: {
+    "@type": "Person",
+    name: CREATOR.name,
+    url: CREATOR.socials.github,
+  },
+});
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-sans",
@@ -32,6 +54,9 @@ export const metadata: Metadata = {
   description:
     "CoNest giúp gia đình, anh chị em và ba mẹ cùng góp tiền xây nhà, mua đất, mua xe rõ ràng từng người và theo dõi tiền tiêu mỗi ngày.",
   applicationName: "CoNest",
+  authors: [{ name: CREATOR.name, url: CREATOR.socials.github }],
+  creator: CREATOR.name,
+  publisher: CREATOR.name,
   keywords: [
     "CoNest",
     "quỹ gia đình",
@@ -100,6 +125,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: SOFTWARE_JSON_LD }}
         />
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans overflow-x-hidden transition-colors duration-200">

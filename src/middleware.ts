@@ -42,7 +42,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // QUAN TRỌNG: Gọi getUser() để xác thực JWT và đồng bộ session cookie mới nhất.
-  // Các đường dẫn công khai (/join/*, /forgot-password, /reset-password, /auth/callback, /, /api/health) KHÔNG bị chặn.
+  // Các đường dẫn công khai (/about, /join/*, /forgot-password, /reset-password, /auth/callback, /, /api/health) KHÔNG bị chặn.
   const {
     data: { user },
   } = await supabase.auth.getUser();

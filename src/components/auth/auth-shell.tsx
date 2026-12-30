@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { CreatorFooter } from "@/components/CreatorFooter";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 
 interface AuthShellProps {
@@ -49,6 +50,8 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
           </div>
         </div>
       </main>
+
+      <CreatorFooter />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   Loader2,
   Lock,
@@ -43,6 +44,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PushSettingsCard } from "@/components/profile/push-settings-card";
 import { useToast } from "@/components/toast-provider";
+import { CREATOR } from "@/lib/creator";
 import { newPasswordSchema } from "@/lib/auth/schemas";
 import type { ContributionStats } from "@/lib/badges";
 import { resolveGoalCover } from "@/lib/dreams";
@@ -787,6 +789,21 @@ export function ProfileWorkspace({
             </span>
             <ChevronRight className="size-4 text-muted-foreground shrink-0" />
           </button>
+
+          <Link
+            href="/about"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Info className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Về CoNest &amp; Tác giả ({CREATOR.appVersion})
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+          </Link>
         </CardContent>
       </Card>
 

@@ -659,7 +659,7 @@ export async function renderSummaryCardBlob(
   ctx.font = `600 23px ${fontStack}`;
   ctx.fillStyle = "#64748b";
   ctx.fillText(
-    "Minh bạch cùng CoNest — Cùng nhau vun đắp tổ ấm",
+    "Minh bạch cùng CoNest · Tạo bởi Bành Quang Huy",
     W / 2,
     H - 42
   );
