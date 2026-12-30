@@ -83,7 +83,7 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col bg-background">
       <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <BrandLogo />
+          <BrandLogo showSubtitle />
           <Suspense
             fallback={<div className="h-10 w-28 rounded-lg bg-muted/50" />}
           >
@@ -105,6 +105,10 @@ export default function HomePage() {
           <p className="text-base text-muted-foreground leading-relaxed">
             Ghi lại mỗi lần chuyển khoản, xem ngay ai đã đóng bao nhiêu và biết
             hôm nay mình được tiêu bao nhiêu mỗi ngày.
+          </p>
+          <p className="text-xs sm:text-sm font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 rounded-xl px-4 py-2.5 inline-block leading-relaxed">
+            CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
+            khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.
           </p>
         </section>
 
@@ -159,8 +163,7 @@ export default function HomePage() {
 
       <footer className="border-t border-border/70 bg-card/60">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 py-5 text-center text-xs text-muted-foreground">
-          © 2026 GopChung — Đơn giản, minh bạch, ai mở điện thoại cũng dùng được
-          ngay.
+          © 2026 CoNest — Quỹ mục tiêu chung cho gia đình.
         </div>
       </footer>
     </div>

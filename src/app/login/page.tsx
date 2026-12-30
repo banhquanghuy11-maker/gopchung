@@ -5,7 +5,7 @@ import { LoginForm } from "@/components/auth/login-form";
 import { isSupabaseConfigured } from "@/utils/supabase/env";
 
 export const metadata: Metadata = {
-  title: "Đăng nhập — GopChung",
+  title: "Đăng nhập",
 };
 
 async function LoginContent({

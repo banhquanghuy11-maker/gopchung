@@ -42,14 +42,14 @@ export function escapeCsvCell(
 }
 
 /**
- * Tạo tên file: gopchung-{slug-ten-quy}-{YYYY-MM-DD}.csv
+ * Tạo tên file: conest-{slug-ten-quy}-{YYYY-MM-DD}.csv
  */
 export function buildExportFilename(goalName: string, isoDate: string): string {
   const slug = slugifyVietnamese(goalName);
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
     ? isoDate
     : isoDate.slice(0, 10);
-  return `gopchung-${slug}-${safeDate}.csv`;
+  return `conest-${slug}-${safeDate}.csv`;
 }
 
 /**

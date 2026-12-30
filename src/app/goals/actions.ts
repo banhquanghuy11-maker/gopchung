@@ -13,8 +13,10 @@ import {
   reviewLedgerEntrySchema,
   savePhaseSchema,
   simpleMonthlyTargetSchema,
+  updateGoalBankSchema,
   updateMemberRoleSchema,
 } from "@/lib/phase2/schemas";
+import { findBankByBin, normalizeAccountNo, toTransferAscii } from "@/lib/banks";
 import { toISODateLocal } from "@/lib/finance/goalHelpers";
 import {
   extractFieldErrors,
@@ -64,6 +66,10 @@ export async function createGoalAction(payload: {
   inflationRate?: number;
   expectedYieldRate?: number;
   startDate?: string;
+  bankBin?: string;
+  bankName?: string;
+  bankAccountNo?: string;
+  bankAccountName?: string;
 }): Promise<ActionResult<{ goalId: string }>> {
   const auth = await requireAuthenticatedUser();
   if (auth.error || !auth.supabase || !auth.user) {
@@ -83,6 +89,13 @@ export async function createGoalAction(payload: {
   const inviteCode = generateInviteCode(8);
   const startDate = parsed.data.startDate ?? toISODateLocal(new Date());
 
+  const hasBank = Boolean(
+    parsed.data.bankBin &&
+      parsed.data.bankAccountNo &&
+      parsed.data.bankAccountName
+  );
+  const bankInfo = hasBank ? findBankByBin(parsed.data.bankBin) : null;
+
   const { data: createdGoal, error: goalError } = await supabase
     .from("goals")
     .insert({
@@ -95,6 +108,16 @@ export async function createGoalAction(payload: {
       invite_code: inviteCode,
       status: "ACTIVE",
       created_by: user.id,
+      bank_bin: hasBank ? parsed.data.bankBin!.trim() : null,
+      bank_name: hasBank
+        ? bankInfo?.name ?? parsed.data.bankName?.trim() ?? null
+        : null,
+      bank_account_no: hasBank
+        ? normalizeAccountNo(parsed.data.bankAccountNo!)
+        : null,
+      bank_account_name: hasBank
+        ? toTransferAscii(parsed.data.bankAccountName!, 60)
+        : null,
     })
     .select("id")
     .single();
@@ -139,6 +162,75 @@ export async function createGoalAction(payload: {
     status: "success",
     message: "Tạo quỹ mới thành công!",
     data: { goalId: String(createdGoal.id) },
+  };
+}
+
+export async function updateGoalBankAction(payload: {
+  goalId: string;
+  bankBin: string;
+  bankName: string;
+  bankAccountNo: string;
+  bankAccountName: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = updateGoalBankSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin tài khoản ngân hàng.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, bankBin, bankName, bankAccountNo, bankAccountName } =
+    parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có thể cập nhật tài khoản nhận quỹ.",
+    };
+  }
+
+  const bankInfo = findBankByBin(bankBin);
+  const { error } = await supabase
+    .from("goals")
+    .update({
+      bank_bin: bankBin.trim(),
+      bank_name: bankInfo?.name ?? bankName.trim(),
+      bank_account_no: normalizeAccountNo(bankAccountNo),
+      bank_account_name: toTransferAscii(bankAccountName, 60),
+    })
+    .eq("id", goalId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể cập nhật tài khoản nhận quỹ."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    status: "success",
+    message: "Đã cập nhật tài khoản nhận quỹ!",
   };
 }
 

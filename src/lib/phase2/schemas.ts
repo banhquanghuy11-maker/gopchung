@@ -6,25 +6,75 @@ const monthYearRegex = /^\d{4}-(0[1-9]|1[0-2])$/;
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const createGoalSchema = z.object({
-  name: z
+export const createGoalSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Vui lòng nhập tên quỹ (tối thiểu 2 ký tự).")
+      .max(80, "Tên quỹ tối đa 80 ký tự."),
+    description: z
+      .string()
+      .trim()
+      .max(240, "Mô tả tối đa 240 ký tự.")
+      .optional(),
+    targetAmount: z
+      .number()
+      .int("Số tiền mục tiêu phải là số nguyên.")
+      .min(100_000, "Mục tiêu tối thiểu là 100.000 ₫.")
+      .max(500_000_000_000, "Số tiền mục tiêu quá lớn."),
+    inflationRate: z.number().min(0).max(30).optional().default(0),
+    expectedYieldRate: z.number().min(0).max(40).optional().default(0),
+    startDate: z.string().regex(isoDateRegex).optional(),
+    bankBin: z.string().trim().max(20).optional(),
+    bankName: z.string().trim().max(80).optional(),
+    bankAccountNo: z.string().trim().max(40).optional(),
+    bankAccountName: z.string().trim().max(100).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const anyBankField = Boolean(
+      data.bankBin || data.bankAccountNo || data.bankAccountName
+    );
+    if (!anyBankField) {
+      return;
+    }
+    if (!data.bankBin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng chọn ngân hàng.",
+        path: ["bankBin"],
+      });
+    }
+    if (!data.bankAccountNo || data.bankAccountNo.replace(/\s+/g, "").length < 4) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập số tài khoản hợp lệ.",
+        path: ["bankAccountNo"],
+      });
+    }
+    if (!data.bankAccountName || data.bankAccountName.trim().length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập tên chủ tài khoản.",
+        path: ["bankAccountName"],
+      });
+    }
+  });
+
+export const updateGoalBankSchema = z.object({
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  bankBin: z.string().trim().min(4, "Vui lòng chọn ngân hàng.").max(20),
+  bankName: z.string().trim().min(2, "Thiếu tên ngân hàng.").max(80),
+  bankAccountNo: z
     .string()
     .trim()
-    .min(2, "Vui lòng nhập tên quỹ (tối thiểu 2 ký tự).")
-    .max(80, "Tên quỹ tối đa 80 ký tự."),
-  description: z
+    .min(4, "Vui lòng nhập số tài khoản hợp lệ.")
+    .max(40, "Số tài khoản quá dài."),
+  bankAccountName: z
     .string()
     .trim()
-    .max(240, "Mô tả tối đa 240 ký tự.")
-    .optional(),
-  targetAmount: z
-    .number()
-    .int("Số tiền mục tiêu phải là số nguyên.")
-    .min(100_000, "Mục tiêu tối thiểu là 100.000 ₫.")
-    .max(500_000_000_000, "Số tiền mục tiêu quá lớn."),
-  inflationRate: z.number().min(0).max(30).optional().default(0),
-  expectedYieldRate: z.number().min(0).max(40).optional().default(0),
-  startDate: z.string().regex(isoDateRegex).optional(),
+    .min(2, "Vui lòng nhập tên chủ tài khoản.")
+    .max(100, "Tên chủ tài khoản quá dài."),
 });
 
 export const simpleMonthlyTargetSchema = z.object({

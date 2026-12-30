@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "GopChung — Quỹ Gia Đình",
-    short_name: "GopChung",
+    name: "CoNest — Quỹ mục tiêu chung cho gia đình",
+    short_name: "CoNest",
     description:
       "Cả nhà cùng góp tiền xây nhà, mua đất, mua xe rõ ràng từng người và theo dõi tiền tiêu mỗi ngày.",
     start_url: "/",

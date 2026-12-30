@@ -4,9 +4,11 @@ import { cn } from "@/lib/utils";
 export function BrandLogo({
   href = "/",
   className,
+  showSubtitle = false,
 }: {
   href?: string;
   className?: string;
+  showSubtitle?: boolean;
 }) {
   return (
     <Link
@@ -16,7 +18,7 @@ export function BrandLogo({
         className
       )}
     >
-      <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/25">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/25">
         <svg
           width="20"
           height="20"
@@ -42,9 +44,14 @@ export function BrandLogo({
         </svg>
       </span>
       <span className="flex flex-col leading-none">
-        <span className="text-[17px] font-bold tracking-[-0.02em]">
-          Gop<span className="text-primary">Chung</span>
+        <span className="text-[18px] font-bold tracking-[-0.02em]">
+          Co<span className="text-primary">Nest</span>
         </span>
+        {showSubtitle && (
+          <span className="text-[11px] font-medium text-muted-foreground mt-0.5 whitespace-nowrap">
+            Quỹ mục tiêu chung cho gia đình
+          </span>
+        )}
       </span>
     </Link>
   );

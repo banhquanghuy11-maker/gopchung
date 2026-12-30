@@ -1,5 +1,5 @@
 services:
-  gopchung:
+  conest:
     build:
       context: .
       dockerfile: Dockerfile
@@ -8,7 +8,7 @@ services:
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
-    container_name: gopchung-web
+    container_name: conest-web
     ports:
       - "3000:3000"
     env_file:

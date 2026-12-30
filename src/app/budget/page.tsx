@@ -19,7 +19,7 @@ import { isSupabaseConfigured } from "@/utils/supabase/env";
 import { createClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Chi tiêu của tôi — GopChung",
+  title: "Chi tiêu của tôi",
 };
 
 function BudgetSkeleton() {

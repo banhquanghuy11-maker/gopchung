@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Loader2, Plus } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Landmark,
+  Loader2,
+  Plus,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/money-input";
 import { useToast } from "@/components/toast-provider";
 import { createGoalAction } from "@/app/goals/actions";
+import { VIETNAM_BANKS, findBankByBin } from "@/lib/banks";
 
 const TARGET_CHIPS = [
   { label: "300 tr", value: 300_000_000 },
@@ -33,6 +41,10 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
   const [name, setName] = React.useState("");
   const [targetAmount, setTargetAmount] = React.useState(1_000_000_000);
   const [description, setDescription] = React.useState("");
+  const [showBankSection, setShowBankSection] = React.useState(false);
+  const [bankBin, setBankBin] = React.useState("");
+  const [bankAccountNo, setBankAccountNo] = React.useState("");
+  const [bankAccountName, setBankAccountName] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
@@ -45,12 +57,18 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
     setErrorMessage(null);
     setFieldErrors({});
 
+    const bankInfo = findBankByBin(bankBin);
+
     const result = await createGoalAction({
       name,
       targetAmount,
       description,
       inflationRate: 0,
       expectedYieldRate: 0,
+      bankBin: bankBin || undefined,
+      bankName: bankInfo?.name,
+      bankAccountNo: bankAccountNo || undefined,
+      bankAccountName: bankAccountName || undefined,
     });
 
     setSubmitting(false);
@@ -68,6 +86,10 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
     setName("");
     setTargetAmount(1_000_000_000);
     setDescription("");
+    setShowBankSection(false);
+    setBankBin("");
+    setBankAccountNo("");
+    setBankAccountName("");
     if (result.data?.goalId) {
       router.push(`/goals/${result.data.goalId}`);
     } else {
@@ -102,7 +124,7 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
         Tạo quỹ mới
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg">Tạo quỹ gia đình mới</DialogTitle>
           <DialogDescription>
@@ -178,6 +200,97 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
               onChange={(e) => setDescription(e.target.value)}
               className="h-11 text-sm"
             />
+          </div>
+
+          {/* Mục thu gọn tùy chọn: Tài khoản ngân hàng giữ quỹ */}
+          <div className="rounded-xl border border-border bg-muted/25 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowBankSection((prev) => !prev)}
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left text-xs sm:text-sm font-semibold text-foreground hover:bg-muted/50 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Landmark className="size-4 text-primary shrink-0" />
+                <span>
+                  Tài khoản ngân hàng giữ quỹ (để tạo mã QR cho cả nhà quét)
+                </span>
+              </span>
+              {showBankSection ? (
+                <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              )}
+            </button>
+
+            {showBankSection && (
+              <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-border/60 bg-card">
+                <div className="space-y-1">
+                  <Label htmlFor="new-bank-bin" className="text-xs font-semibold">
+                    Ngân hàng
+                  </Label>
+                  <select
+                    id="new-bank-bin"
+                    value={bankBin}
+                    onChange={(e) => setBankBin(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="">-- Chọn ngân hàng --</option>
+                    {VIETNAM_BANKS.map((bank) => (
+                      <option key={bank.bin} value={bank.bin}>
+                        {bank.name} ({bank.shortName})
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.bankBin && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.bankBin}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="new-bank-no" className="text-xs font-semibold">
+                    Số tài khoản
+                  </Label>
+                  <Input
+                    id="new-bank-no"
+                    inputMode="numeric"
+                    placeholder="Ví dụ: 0123456789"
+                    value={bankAccountNo}
+                    onChange={(e) => setBankAccountNo(e.target.value)}
+                    className="h-10 tabular-nums"
+                  />
+                  {fieldErrors.bankAccountNo && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.bankAccountNo}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="new-bank-name"
+                    className="text-xs font-semibold"
+                  >
+                    Tên chủ tài khoản (không dấu)
+                  </Label>
+                  <Input
+                    id="new-bank-name"
+                    placeholder="Ví dụ: NGUYEN VAN A"
+                    value={bankAccountName}
+                    onChange={(e) =>
+                      setBankAccountName(e.target.value.toUpperCase())
+                    }
+                    className="h-10 uppercase"
+                  />
+                  {fieldErrors.bankAccountName && (
+                    <p className="text-xs text-destructive">
+                      {fieldErrors.bankAccountName}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <DialogFooter className="pt-1">

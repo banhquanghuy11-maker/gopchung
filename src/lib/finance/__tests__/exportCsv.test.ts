@@ -17,7 +17,7 @@ describe("exportCsv helpers", () => {
 
   it("buildExportFilename tạo đúng định dạng tên file", () => {
     expect(buildExportFilename("Xây nhà cho ba mẹ", "2026-12-30")).toBe(
-      "gopchung-xay-nha-cho-ba-me-2026-12-30.csv"
+      "conest-xay-nha-cho-ba-me-2026-12-30.csv"
     );
   });
 

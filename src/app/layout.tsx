@@ -21,45 +21,46 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "GopChung — Quỹ Gia Đình",
-    template: "%s | GopChung",
+    default: "CoNest — Quỹ mục tiêu chung cho gia đình",
+    template: "%s | CoNest",
   },
   description:
-    "Cả nhà cùng góp tiền xây nhà, mua đất, mua xe rõ ràng từng người và theo dõi tiền tiêu mỗi ngày.",
-  applicationName: "GopChung",
+    "CoNest giúp gia đình, anh chị em và ba mẹ cùng góp tiền xây nhà, mua đất, mua xe rõ ràng từng người và theo dõi tiền tiêu mỗi ngày.",
+  applicationName: "CoNest",
   keywords: [
+    "CoNest",
     "quỹ gia đình",
     "tiết kiệm chung",
     "quản lý chi tiêu hằng ngày",
-    "GopChung",
+    "VietQR",
   ],
   openGraph: {
     type: "website",
     locale: "vi_VN",
     url: "/",
-    siteName: "GopChung — Quỹ Gia Đình",
-    title: "GopChung — Cả nhà cùng góp, rõ ràng từng đồng",
+    siteName: "CoNest — Quỹ mục tiêu chung cho gia đình",
+    title: "CoNest — Quỹ mục tiêu chung cho gia đình",
     description:
-      "Ghi lại mỗi lần đóng góp, xem rõ ai đã góp bao nhiêu và biết hôm nay mình được tiêu bao nhiêu mỗi ngày.",
+      "Sổ theo dõi minh bạch: tiền thật chuyển thẳng vào tài khoản gia đình tự giữ, rõ ràng từng người đóng góp.",
     images: [
       {
         url: "/icons/og-image.png",
         width: 1200,
         height: 630,
-        alt: "GopChung — Quỹ Gia Đình",
+        alt: "CoNest — Quỹ mục tiêu chung cho gia đình",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "GopChung — Cả nhà cùng góp, rõ ràng từng đồng",
+    title: "CoNest — Quỹ mục tiêu chung cho gia đình",
     description:
-      "Cả nhà cùng góp tiền rõ ràng từng người, dễ dùng trên điện thoại.",
+      "Cả nhà cùng góp tiền rõ ràng từng người, hỗ trợ tạo mã VietQR miễn phí.",
     images: ["/icons/og-image.png"],
   },
   appleWebApp: {
     capable: true,
-    title: "GopChung",
+    title: "CoNest",
     statusBarStyle: "default",
   },
   icons: {

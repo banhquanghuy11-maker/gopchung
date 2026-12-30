@@ -4,7 +4,7 @@ import { RegisterForm } from "@/components/auth/register-form";
 import { isSupabaseConfigured } from "@/utils/supabase/env";
 
 export const metadata: Metadata = {
-  title: "Đăng ký tài khoản — GopChung",
+  title: "Đăng ký tài khoản",
 };
 
 export default function RegisterPage() {

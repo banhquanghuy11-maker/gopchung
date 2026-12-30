@@ -21,6 +21,10 @@ export interface GoalRow {
   invite_code: string;
   status: string;
   created_by: string;
+  bank_bin: string | null;
+  bank_name: string | null;
+  bank_account_no: string | null;
+  bank_account_name: string | null;
 }
 
 export interface GoalMemberRow {

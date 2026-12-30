@@ -28,7 +28,7 @@ import { isSupabaseConfigured } from "@/utils/supabase/env";
 import { createClient } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Quỹ gia đình — GopChung",
+  title: "Quỹ gia đình",
 };
 
 function DashboardSkeleton() {
@@ -97,7 +97,7 @@ async function DashboardContent() {
         supabase
           .from("goals")
           .select(
-            "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by"
+            "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name"
           )
           .in("id", goalIds)
           .order("start_date", { ascending: false }),

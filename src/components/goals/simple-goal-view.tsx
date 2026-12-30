@@ -11,9 +11,11 @@ import {
   Copy,
   Download,
   FileImage,
+  Landmark,
   Loader2,
   Pencil,
   Plus,
+  QrCode,
   Upload,
   UserPlus,
   X,
@@ -38,8 +40,15 @@ import {
   getReceiptSignedUrlAction,
   reviewLedgerEntryAction,
   saveSimpleMonthlyTargetAction,
+  updateGoalBankAction,
   updateMemberRoleAction,
 } from "@/app/goals/actions";
+import {
+  VIETNAM_BANKS,
+  buildTransferContent,
+  buildVietQrUrl,
+  findBankByBin,
+} from "@/lib/banks";
 import {
   computeProgressPercent,
   toISODateLocal,
@@ -73,6 +82,7 @@ export interface SimpleMemberCardData extends MemberWithProfile {
 interface SimpleGoalViewProps {
   goal: GoalRow;
   currentUserId: string;
+  currentUserName: string;
   currentUserRole: GoalMemberRole;
   verifiedBalance: number;
   entries: LedgerEntryRow[];
@@ -80,9 +90,23 @@ interface SimpleGoalViewProps {
   memberNames: Record<string, string>;
 }
 
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const input = document.createElement("input");
+    input.value = text;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand("copy");
+    document.body.removeChild(input);
+  }
+}
+
 export function SimpleGoalView({
   goal,
   currentUserId,
+  currentUserName,
   currentUserRole,
   verifiedBalance,
   entries,
@@ -95,6 +119,14 @@ export function SimpleGoalView({
   const canConfirm =
     currentUserRole === "OWNER" || currentUserRole === "TREASURER";
   const isOwner = currentUserRole === "OWNER";
+
+  const hasBankAccount = Boolean(
+    goal.bank_bin && goal.bank_account_no && goal.bank_account_name
+  );
+  const transferContent = React.useMemo(
+    () => buildTransferContent(currentUserName),
+    [currentUserName]
+  );
 
   const targetAmount = Number(goal.target_amount);
   const progressPercent = computeProgressPercent(verifiedBalance, targetAmount);
@@ -115,9 +147,13 @@ export function SimpleGoalView({
     0
   );
 
-  // Dialog ghi nhận đóng góp
+  // Dialog ghi nhận đóng góp (3 bước + VietQR)
   const [contributeOpen, setContributeOpen] = React.useState(false);
   const [amount, setAmount] = React.useState(0);
+  const [debouncedQrAmount, setDebouncedQrAmount] = React.useState(0);
+  const [qrLoading, setQrLoading] = React.useState(false);
+  const [qrError, setQrError] = React.useState(false);
+  const [savingQr, setSavingQr] = React.useState(false);
   const [txDate, setTxDate] = React.useState(() => toISODateLocal(new Date()));
   const [note, setNote] = React.useState("");
   const [receiptFile, setReceiptFile] = React.useState<File | null>(null);
@@ -127,6 +163,51 @@ export function SimpleGoalView({
   );
   const submitKeyRef = React.useRef<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Debounce số tiền tạo ảnh VietQR để khi gõ số không bị nháy ảnh liên tục
+  React.useEffect(() => {
+    if (!contributeOpen || !hasBankAccount) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedQrAmount(amount);
+      setQrLoading(true);
+      setQrError(false);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [amount, contributeOpen, hasBankAccount]);
+
+  const vietQrUrl = React.useMemo(() => {
+    if (!hasBankAccount) {
+      return null;
+    }
+    return buildVietQrUrl({
+      bankBin: goal.bank_bin!,
+      accountNo: goal.bank_account_no!,
+      accountName: goal.bank_account_name!,
+      amount: debouncedQrAmount,
+      addInfo: transferContent,
+    });
+  }, [
+    hasBankAccount,
+    goal.bank_bin,
+    goal.bank_account_no,
+    goal.bank_account_name,
+    debouncedQrAmount,
+    transferContent,
+  ]);
+
+  // Dialog cài đặt / cập nhật tài khoản nhận quỹ
+  const [bankDialogOpen, setBankDialogOpen] = React.useState(false);
+  const [bankBin, setBankBin] = React.useState(goal.bank_bin ?? "");
+  const [bankAccountNo, setBankAccountNo] = React.useState(
+    goal.bank_account_no ?? ""
+  );
+  const [bankAccountName, setBankAccountName] = React.useState(
+    goal.bank_account_name ?? ""
+  );
+  const [savingBank, setSavingBank] = React.useState(false);
+  const [bankError, setBankError] = React.useState<string | null>(null);
 
   // Dialog mời người nhà
   const [inviteOpen, setInviteOpen] = React.useState(false);
@@ -189,19 +270,90 @@ export function SimpleGoalView({
   }, [entries, selectedMember]);
 
   const handleCopyInvite = async () => {
-    try {
-      await navigator.clipboard.writeText(goal.invite_code);
-    } catch {
-      const input = document.createElement("input");
-      input.value = goal.invite_code;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand("copy");
-      document.body.removeChild(input);
-    }
+    await copyText(goal.invite_code);
     setCopied(true);
     toast.success("Đã sao chép mã mời!");
     window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyAccountNo = async () => {
+    if (!goal.bank_account_no) {
+      return;
+    }
+    await copyText(goal.bank_account_no);
+    toast.success("Đã sao chép số tài khoản!");
+  };
+
+  const handleCopyTransferContent = async () => {
+    await copyText(transferContent);
+    toast.success("Đã sao chép nội dung chuyển khoản!");
+  };
+
+  const handleSaveQrImage = async () => {
+    if (!vietQrUrl) {
+      return;
+    }
+    setSavingQr(true);
+    try {
+      const response = await fetch(vietQrUrl);
+      if (!response.ok) {
+        throw new Error("Không tải được ảnh QR");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `vietqr-conest-${goal.bank_account_no ?? "quy"}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success("Đã lưu ảnh mã QR!");
+    } catch {
+      window.open(vietQrUrl, "_blank", "noopener,noreferrer");
+      toast.info("Đã mở ảnh QR ở tab mới để bạn nhấn giữ lưu ảnh.");
+    } finally {
+      setSavingQr(false);
+    }
+  };
+
+  const openBankDialog = () => {
+    setBankBin(goal.bank_bin ?? "");
+    setBankAccountNo(goal.bank_account_no ?? "");
+    setBankAccountName(goal.bank_account_name ?? "");
+    setBankError(null);
+    setBankDialogOpen(true);
+  };
+
+  const handleSaveBank = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBank(true);
+    setBankError(null);
+
+    const bankInfo = findBankByBin(bankBin);
+    const result = await updateGoalBankAction({
+      goalId: goal.id,
+      bankBin,
+      bankName: bankInfo?.name ?? "",
+      bankAccountNo,
+      bankAccountName,
+    });
+
+    setSavingBank(false);
+
+    if (result.status === "error") {
+      const firstErr = result.fieldErrors
+        ? Object.values(result.fieldErrors)[0]
+        : undefined;
+      const msg = firstErr ?? result.message ?? "Chưa lưu được tài khoản.";
+      setBankError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setBankDialogOpen(false);
+    toast.success("Đã cập nhật tài khoản nhận quỹ!");
+    router.refresh();
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -290,6 +442,7 @@ export function SimpleGoalView({
       submitKeyRef.current = null;
       setContributeOpen(false);
       setAmount(0);
+      setDebouncedQrAmount(0);
       setNote("");
       setReceiptFile(null);
       if (fileInputRef.current) {
@@ -518,7 +671,6 @@ export function SimpleGoalView({
               </span>
             </div>
 
-            {/* Thanh tiến độ lớn */}
             <div className="h-4 w-full rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full bg-primary transition-all duration-500"
@@ -526,7 +678,6 @@ export function SimpleGoalView({
               />
             </div>
 
-            {/* Ước tính thời gian hoàn thành bằng phép chia đơn giản */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-sm">
               <CalendarClock className="size-4 text-primary shrink-0" />
               {monthsRemaining === 0 ? (
@@ -552,7 +703,6 @@ export function SimpleGoalView({
             </div>
           </div>
 
-          {/* 2 nút chính to rõ */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {canRecord && (
               <Button
@@ -560,6 +710,7 @@ export function SimpleGoalView({
                 size="lg"
                 onClick={() => {
                   setContributeError(null);
+                  setQrError(false);
                   setContributeOpen(true);
                 }}
                 className="h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
@@ -585,7 +736,71 @@ export function SimpleGoalView({
         </CardContent>
       </Card>
 
-      {/* PHẦN 2: THỐNG KÊ TỪNG THÀNH VIÊN (QUAN TRỌNG NHẤT) */}
+      {/* THẺ GỌN: TÀI KHOẢN GIỮ QUỸ GIA ĐÌNH */}
+      <Card className="rounded-2xl shadow-sm">
+        <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Landmark className="size-5" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-bold text-foreground">
+                Tài khoản giữ quỹ gia đình
+              </p>
+              {hasBankAccount ? (
+                <div className="space-y-0.5 text-sm">
+                  <p className="text-foreground font-semibold">
+                    {goal.bank_name}{" "}
+                    <span className="text-muted-foreground font-normal">·</span>{" "}
+                    <span className="font-mono font-bold tracking-wide text-primary tabular-nums">
+                      {goal.bank_account_no}
+                    </span>
+                  </p>
+                  <p className="text-xs text-muted-foreground uppercase font-medium">
+                    Chủ TK: {goal.bank_account_name}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs sm:text-sm text-muted-foreground">
+                  Chưa gắn tài khoản ngân hàng. Gắn tài khoản để tự động tạo mã
+                  VietQR miễn phí khi cả nhà đóng góp.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {hasBankAccount && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyAccountNo}
+                className="h-9 rounded-xl bg-card text-xs sm:text-sm font-semibold"
+              >
+                <Copy className="size-3.5" />
+                Copy STK
+              </Button>
+            )}
+            {canConfirm && (
+              <Button
+                type="button"
+                variant={hasBankAccount ? "secondary" : "default"}
+                size="sm"
+                onClick={openBankDialog}
+                className="h-9 rounded-xl text-xs sm:text-sm font-semibold"
+              >
+                <QrCode className="size-3.5" />
+                {hasBankAccount
+                  ? "Cập nhật tài khoản nhận quỹ"
+                  : "Cập nhật tài khoản nhận quỹ"}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* PHẦN 2: THỐNG KÊ TỪNG THÀNH VIÊN */}
       <section className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
           <h2 className="text-lg sm:text-xl font-bold text-foreground">
@@ -616,7 +831,6 @@ export function SimpleGoalView({
                 className="rounded-2xl shadow-sm flex flex-col justify-between"
               >
                 <CardContent className="p-4 sm:p-5 space-y-4">
-                  {/* Bấm vào tên để mở lịch sử riêng */}
                   <button
                     type="button"
                     onClick={() => setSelectedMember(member)}
@@ -644,7 +858,6 @@ export function SimpleGoalView({
                     <ChevronRight className="size-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
                   </button>
 
-                  {/* Tổng đã góp + thanh tỷ trọng */}
                   <div className="space-y-1.5 tabular-nums">
                     <p className="text-xs text-muted-foreground">
                       Tổng tiền đã góp
@@ -667,7 +880,6 @@ export function SimpleGoalView({
                     </div>
                   </div>
 
-                  {/* Mức góp dự kiến mỗi tháng */}
                   <div className="rounded-xl bg-muted/40 border border-border/70 px-3 py-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[11px] text-muted-foreground">
@@ -697,7 +909,6 @@ export function SimpleGoalView({
                     )}
                   </div>
 
-                  {/* Đổi vai trò cho Trưởng quỹ (VD: chỉnh ba mẹ sang Chỉ xem) */}
                   {canChangeRole && (
                     <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
                       <span className="text-xs text-muted-foreground">
@@ -755,7 +966,6 @@ export function SimpleGoalView({
                 </Button>
               )}
 
-              {/* Lọc theo tên thành viên */}
               <select
                 aria-label="Lọc theo tên thành viên"
                 value={memberFilter}
@@ -772,7 +982,6 @@ export function SimpleGoalView({
             </div>
           </div>
 
-          {/* Lọc theo trạng thái */}
           <div className="flex flex-wrap gap-2">
             {statusPillOptions.map((pill) => (
               <button
@@ -833,7 +1042,10 @@ export function SimpleGoalView({
                           </Badge>
                         </div>
                         <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-                          Ngày {formatDateVN(String(entry.transaction_date).slice(0, 10))}
+                          Ngày{" "}
+                          {formatDateVN(
+                            String(entry.transaction_date).slice(0, 10)
+                          )}
                           {entry.note ? ` · ${entry.note}` : ""}
                         </p>
                       </div>
@@ -907,7 +1119,7 @@ export function SimpleGoalView({
         </CardContent>
       </Card>
 
-      {/* Dialog 1: Ghi nhận đóng góp */}
+      {/* Dialog 1: Ghi nhận đóng góp (Luồng 3 bước + VietQR) */}
       <Dialog
         open={contributeOpen}
         onOpenChange={(nextOpen) => {
@@ -917,14 +1129,35 @@ export function SimpleGoalView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-lg">Ghi nhận đóng góp</DialogTitle>
             <DialogDescription>
-              Điền số tiền bạn vừa chuyển khoản. Trưởng quỹ sẽ bấm xác nhận sau
-              khi kiểm tra tài khoản.
+              Làm theo 3 bước đơn giản bên dưới để chuyển khoản và gửi xác nhận.
             </DialogDescription>
           </DialogHeader>
+
+          {/* Hướng dẫn 3 bước nhỏ gọn */}
+          <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 border border-border/70 p-2.5 text-[11px] leading-snug">
+            <div className="space-y-0.5">
+              <span className="font-bold text-primary block">Bước 1</span>
+              <span className="text-muted-foreground">
+                Quét QR chuyển tiền vào TK gia đình
+              </span>
+            </div>
+            <div className="space-y-0.5">
+              <span className="font-bold text-primary block">Bước 2</span>
+              <span className="text-muted-foreground">
+                Tải ảnh biên lai chuyển khoản
+              </span>
+            </div>
+            <div className="space-y-0.5">
+              <span className="font-bold text-primary block">Bước 3</span>
+              <span className="text-muted-foreground">
+                Bấm gửi chờ Trưởng quỹ xác nhận
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleSubmitContribution} className="space-y-4">
             {contributeError && (
@@ -935,7 +1168,7 @@ export function SimpleGoalView({
 
             <div className="space-y-1.5">
               <Label htmlFor="c-amount" className="text-sm font-semibold">
-                Số tiền đã chuyển (VNĐ) *
+                Số tiền muốn đóng góp (VNĐ) *
               </Label>
               <MoneyInput
                 id="c-amount"
@@ -947,36 +1180,155 @@ export function SimpleGoalView({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="c-date" className="text-sm font-semibold">
-                Ngày chuyển khoản *
-              </Label>
-              <Input
-                id="c-date"
-                type="date"
-                required
-                value={txDate}
-                onChange={(e) => setTxDate(e.target.value)}
-                className="h-11 tabular-nums"
-              />
-            </div>
+            {/* Khối VietQR tự động */}
+            {hasBankAccount && vietQrUrl ? (
+              <div className="rounded-2xl border border-primary/25 bg-emerald-50/50 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-primary flex items-center gap-1.5">
+                    <QrCode className="size-4" />
+                    Bước 1: Quét mã VietQR ({goal.bank_name})
+                  </p>
+                  <span className="text-[11px] text-muted-foreground font-medium">
+                    Miễn phí · tự điền sẵn
+                  </span>
+                </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="c-note" className="text-sm font-semibold">
-                Ghi chú (không bắt buộc)
-              </Label>
-              <Input
-                id="c-note"
-                placeholder="VD: Đóng tiền tháng 12"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="h-11"
-              />
+                <div className="relative mx-auto w-full max-w-[260px] aspect-[4/5] rounded-xl bg-white border border-border overflow-hidden flex items-center justify-center shadow-xs">
+                  {qrLoading && !qrError && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/90 text-xs text-muted-foreground z-10">
+                      <Loader2 className="size-5 animate-spin text-primary" />
+                      Đang tạo mã VietQR...
+                    </div>
+                  )}
+                  {qrError ? (
+                    <p className="px-4 text-center text-xs text-destructive">
+                      Chưa tải được ảnh QR. Bạn vẫn có thể sao chép STK bên dưới
+                      để chuyển khoản bình thường.
+                    </p>
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={vietQrUrl}
+                      src={vietQrUrl}
+                      alt={`Mã VietQR ${goal.bank_name} ${goal.bank_account_no}`}
+                      onLoad={() => setQrLoading(false)}
+                      onError={() => {
+                        setQrLoading(false);
+                        setQrError(true);
+                      }}
+                      className="w-full h-full object-contain"
+                    />
+                  )}
+                </div>
+
+                <div className="rounded-lg bg-card border border-border/80 px-3 py-2 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">STK:</span>
+                    <span className="font-mono font-bold text-foreground tabular-nums">
+                      {goal.bank_account_no}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Nội dung CK:</span>
+                    <span className="font-mono font-semibold text-foreground text-right truncate">
+                      {transferContent}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyAccountNo}
+                    className="h-9 bg-card text-xs font-semibold"
+                  >
+                    <Copy className="size-3.5" />
+                    Sao chép STK
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyTransferContent}
+                    className="h-9 bg-card text-xs font-semibold"
+                  >
+                    <Copy className="size-3.5" />
+                    Sao chép ND
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={savingQr || qrError}
+                    onClick={handleSaveQrImage}
+                    className="h-9 text-xs font-semibold"
+                  >
+                    {savingQr ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Download className="size-3.5" />
+                    )}
+                    Lưu ảnh QR
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border bg-muted/30 p-3.5 text-xs sm:text-sm text-muted-foreground flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <span>
+                  Quỹ chưa gắn tài khoản ngân hàng. Bạn vẫn có thể ghi nhận
+                  khoản đóng góp thủ công.
+                </span>
+                {canConfirm && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setContributeOpen(false);
+                      openBankDialog();
+                    }}
+                    className="h-8 bg-card text-xs font-semibold shrink-0"
+                  >
+                    Gắn STK ngay
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="c-date" className="text-sm font-semibold">
+                  Ngày chuyển khoản *
+                </Label>
+                <Input
+                  id="c-date"
+                  type="date"
+                  required
+                  value={txDate}
+                  onChange={(e) => setTxDate(e.target.value)}
+                  className="h-11 tabular-nums"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="c-note" className="text-sm font-semibold">
+                  Ghi chú (không bắt buộc)
+                </Label>
+                <Input
+                  id="c-note"
+                  placeholder="VD: Đóng tiền tháng 12"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="h-11"
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="c-receipt" className="text-sm font-semibold">
-                Ảnh chụp chuyển khoản (không bắt buộc)
+                Bước 2: Tải ảnh biên lai chuyển khoản
               </Label>
               <div className="flex items-center gap-2">
                 <label
@@ -1035,7 +1387,107 @@ export function SimpleGoalView({
                     Đang gửi...
                   </>
                 ) : (
-                  "Gửi đóng góp"
+                  "Bước 3: Gửi đóng góp"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Cập nhật tài khoản ngân hàng nhận quỹ */}
+      <Dialog open={bankDialogOpen} onOpenChange={setBankDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg">
+              Tài khoản ngân hàng nhận quỹ
+            </DialogTitle>
+            <DialogDescription>
+              Dùng để tự động tạo mã VietQR miễn phí cho cả nhà quét. Tiền
+              chuyển thẳng vào tài khoản này, CoNest không giữ tiền hộ.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveBank} className="space-y-4">
+            {bankError && (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                {bankError}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bank-bin" className="text-sm font-semibold">
+                Ngân hàng *
+              </Label>
+              <select
+                id="edit-bank-bin"
+                required
+                value={bankBin}
+                onChange={(e) => setBankBin(e.target.value)}
+                className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">-- Chọn ngân hàng --</option>
+                {VIETNAM_BANKS.map((bank) => (
+                  <option key={bank.bin} value={bank.bin}>
+                    {bank.name} ({bank.shortName})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bank-no" className="text-sm font-semibold">
+                Số tài khoản *
+              </Label>
+              <Input
+                id="edit-bank-no"
+                required
+                inputMode="numeric"
+                placeholder="Ví dụ: 0123456789"
+                value={bankAccountNo}
+                onChange={(e) => setBankAccountNo(e.target.value)}
+                className="h-11 tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-bank-name" className="text-sm font-semibold">
+                Tên chủ tài khoản (không dấu) *
+              </Label>
+              <Input
+                id="edit-bank-name"
+                required
+                placeholder="Ví dụ: NGUYEN VAN A"
+                value={bankAccountName}
+                onChange={(e) =>
+                  setBankAccountName(e.target.value.toUpperCase())
+                }
+                className="h-11 uppercase"
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBankDialogOpen(false)}
+                disabled={savingBank}
+                className="h-11"
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingBank}
+                className="h-11 px-6 text-base font-bold"
+              >
+                {savingBank ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Đang lưu...
+                  </>
+                ) : (
+                  "Lưu tài khoản"
                 )}
               </Button>
             </DialogFooter>
@@ -1177,7 +1629,9 @@ export function SimpleGoalView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {formatDateVN(String(entry.transaction_date).slice(0, 10))}
+                        {formatDateVN(
+                          String(entry.transaction_date).slice(0, 10)
+                        )}
                       </p>
                       {entry.note && (
                         <p className="text-sm font-medium text-foreground">

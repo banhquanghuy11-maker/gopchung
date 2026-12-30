@@ -88,7 +88,7 @@ async function GoalDetailContent({
     supabase
       .from("goals")
       .select(
-        "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by"
+        "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name"
       )
       .eq("id", goalId)
       .maybeSingle(),
@@ -229,11 +229,16 @@ async function GoalDetailContent({
           {goal.description && (
             <p className="text-sm text-muted-foreground">{goal.description}</p>
           )}
+          <p className="text-xs sm:text-sm font-medium text-emerald-800 bg-emerald-50/90 border border-emerald-200/80 rounded-xl px-3.5 py-2 leading-relaxed">
+            CoNest là sổ theo dõi minh bạch — tiền thật chuyển thẳng vào tài
+            khoản ngân hàng do gia đình tự giữ, ứng dụng không giữ tiền hộ.
+          </p>
         </div>
 
         <SimpleGoalView
           goal={goal}
           currentUserId={user.id}
+          currentUserName={displayName}
           currentUserRole={currentUserRole}
           verifiedBalance={verifiedBalance}
           entries={entries}
