@@ -1,0 +1,45 @@
+name: Monthly Goal Reminders
+
+on:
+  schedule:
+    # 01:17 UTC = 08:17 sáng giờ Việt Nam (tránh mốc :00/:15/:30/:45 để giảm kẹt hàng đợi)
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Chạy thử (không ghi log, không gửi thông báo thật)'
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger CoNest monthly reminder endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Thiếu secret CRON_SECRET trong GitHub Actions."
+            exit 1
+          fi
+
+          BODY="{\"dryRun\": ${DRY_RUN}}"
+          RESPONSE=$(curl --silent --show-error --write-out "\n%{http_code}" \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            --header "Content-Type: application/json" \
+            --data "${BODY}" \
+            "https://gopchung.vercel.app/api/cron/reminders")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          PAYLOAD=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP Status: ${HTTP_CODE}"
+          echo "Response: ${PAYLOAD}"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi

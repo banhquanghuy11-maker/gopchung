@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, CheckCheck, Loader2, X } from "lucide-react";
+import {
+  Bell,
+  BellRing,
+  CalendarClock,
+  CheckCheck,
+  Loader2,
+  X,
+} from "lucide-react";
 import { markNotificationsReadAction } from "@/app/goals/actions";
 import { useGuide } from "@/components/GuideProvider";
 import { useToast } from "@/components/toast-provider";
@@ -360,13 +367,19 @@ export function NotificationBell({ userId }: NotificationBellProps) {
                     !item.is_read && "bg-emerald-50/50 dark:bg-emerald-950/40"
                   )}
                 >
-                  <span
-                    className={cn(
-                      "mt-1.5 size-2 shrink-0 rounded-full",
-                      item.is_read ? "bg-transparent" : "bg-primary"
-                    )}
-                    aria-hidden="true"
-                  />
+                  {item.type === "REMINDER" ? (
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
+                      <CalendarClock className="size-3.5" />
+                    </span>
+                  ) : (
+                    <span
+                      className={cn(
+                        "mt-1.5 size-2 shrink-0 rounded-full",
+                        item.is_read ? "bg-transparent" : "bg-primary"
+                      )}
+                      aria-hidden="true"
+                    />
+                  )}
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <p
                       className={cn(
@@ -400,8 +413,12 @@ export function NotificationBell({ userId }: NotificationBellProps) {
           className="fixed top-[72px] inset-x-3 sm:left-auto sm:right-5 sm:max-w-sm z-[90] animate-in fade-in slide-in-from-top-2 duration-200"
         >
           <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl p-3.5 flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary mt-0.5">
-              <BellRing className="size-4" />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 mt-0.5">
+              {liveToast.type === "REMINDER" ? (
+                <CalendarClock className="size-4" />
+              ) : (
+                <BellRing className="size-4" />
+              )}
             </span>
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-bold text-foreground leading-snug">
