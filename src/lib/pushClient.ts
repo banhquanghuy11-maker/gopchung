@@ -30,6 +30,13 @@ export function isPushSupportedInBrowser(): boolean {
   );
 }
 
+export function getPushPermissionState(): NotificationPermission | "unsupported" {
+  if (typeof window === "undefined" || !("Notification" in window)) {
+    return "unsupported";
+  }
+  return Notification.permission;
+}
+
 export function getVapidPublicKey(): string | null {
   const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   return key && key.length > 10 ? key : null;
@@ -58,17 +65,71 @@ export async function getCurrentPushStatus(): Promise<PushSupportState> {
 }
 
 /**
+ * Đồng bộ subscription âm thầm khi quyền ĐÃ là 'granted'
+ * (VD: đổi tài khoản, đăng nhập lại, hoặc vừa bật quyền từ Site Controls).
+ * Không bao giờ gọi Notification.requestPermission() hay hiện popup.
+ */
+export async function syncExistingPushSubscriptionSilently(): Promise<boolean> {
+  if (!isPushSupportedInBrowser()) {
+    return false;
+  }
+  if (Notification.permission !== "granted") {
+    return false;
+  }
+  const vapidPublicKey = getVapidPublicKey();
+  if (!vapidPublicKey) {
+    return false;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.register("/sw.js", {
+      scope: "/",
+    });
+    await navigator.serviceWorker.ready;
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+    }
+
+    const json = subscription.toJSON();
+    const res = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint: json.endpoint,
+        keys: json.keys,
+        userAgent: navigator.userAgent,
+      }),
+    });
+
+    if (res.ok) {
+      window.dispatchEvent(new Event("conest-push-status-change"));
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * CHỈ được gọi trực tiếp trong event handler khi người dùng bấm nút bật thông báo.
  */
 export async function subscribeCurrentDevicePush(): Promise<{
   ok: boolean;
   status: PushSupportState;
+  permission: NotificationPermission | "unsupported";
   message: string;
 }> {
   if (!isPushSupportedInBrowser()) {
     return {
       ok: false,
       status: "unsupported",
+      permission: "unsupported",
       message: "Trình duyệt hiện tại chưa hỗ trợ thông báo đẩy.",
     };
   }
@@ -78,6 +139,7 @@ export async function subscribeCurrentDevicePush(): Promise<{
     return {
       ok: false,
       status: "missing-key",
+      permission: Notification.permission,
       message: "Chưa cấu hình khóa VAPID công khai trên máy chủ.",
     };
   }
@@ -85,17 +147,21 @@ export async function subscribeCurrentDevicePush(): Promise<{
   try {
     const permission = await Notification.requestPermission();
     if (permission === "denied") {
+      window.dispatchEvent(new Event("conest-push-status-change"));
       return {
         ok: false,
         status: "denied",
+        permission: "denied",
         message:
-          "Bạn đã chặn quyền thông báo. Vui lòng mở lại trong Cài đặt trình duyệt.",
+          "Bạn có thể bật lại bất cứ lúc nào trong Cài đặt trình duyệt hoặc mục Hồ sơ.",
       };
     }
     if (permission !== "granted") {
+      window.dispatchEvent(new Event("conest-push-status-change"));
       return {
         ok: false,
         status: "default",
+        permission: "default",
         message: "Chưa cấp quyền nhận thông báo.",
       };
     }
@@ -131,6 +197,7 @@ export async function subscribeCurrentDevicePush(): Promise<{
       return {
         ok: false,
         status: "default",
+        permission: "granted",
         message:
           errBody?.error || "Chưa lưu được đăng ký thông báo lên máy chủ.",
       };
@@ -140,12 +207,14 @@ export async function subscribeCurrentDevicePush(): Promise<{
     return {
       ok: true,
       status: "subscribed",
-      message: "Đã bật thông báo đẩy trên thiết bị này!",
+      permission: "granted",
+      message: "Đã bật thông báo thành công!",
     };
   } catch (err) {
     return {
       ok: false,
       status: "default",
+      permission: getPushPermissionState(),
       message:
         err instanceof Error
           ? err.message

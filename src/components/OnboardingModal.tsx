@@ -4,7 +4,9 @@ import * as React from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  BellRing,
   CheckCircle2,
+  Loader2,
   Lock,
   QrCode,
   ShieldCheck,
@@ -20,7 +22,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InstallInstructionsBlock } from "@/components/InstallInstructionsBlock";
+import { useToast } from "@/components/toast-provider";
 import type { PwaInstallState } from "@/hooks/usePwaInstall";
+import { subscribeCurrentDevicePush } from "@/lib/pushClient";
 import { cn } from "@/lib/utils";
 
 interface OnboardingModalProps {
@@ -28,6 +32,8 @@ interface OnboardingModalProps {
   onClose: () => void;
   pwa: PwaInstallState;
   initialStep?: number;
+  canOfferPush?: boolean;
+  onDismissPushFor3Days?: () => void;
 }
 
 const TOTAL_STEPS = 4;
@@ -37,8 +43,27 @@ export function OnboardingModal({
   onClose,
   pwa,
   initialStep = 0,
+  canOfferPush = false,
+  onDismissPushFor3Days,
 }: OnboardingModalProps) {
+  const toast = useToast();
   const [step, setStep] = React.useState(initialStep);
+  const [enablingPush, setEnablingPush] = React.useState(false);
+  const [pushActivated, setPushActivated] = React.useState(false);
+
+  const handleEnablePushInOnboarding = async () => {
+    setEnablingPush(true);
+    const result = await subscribeCurrentDevicePush();
+    setEnablingPush(false);
+    if (result.ok) {
+      setPushActivated(true);
+      toast.success("Đã bật thông báo thành công!");
+    } else if (result.permission === "denied") {
+      toast.info(
+        "Bạn có thể bật lại bất cứ lúc nào trong Cài đặt trình duyệt hoặc mục Hồ sơ."
+      );
+    }
+  };
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -240,6 +265,52 @@ export function OnboardingModal({
               </div>
 
               <InstallInstructionsBlock pwa={pwa} onInstalled={handleFinish} />
+
+              {canOfferPush && !pwa.isInAppBrowser && (
+                <div className="rounded-2xl border border-emerald-200/90 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <BellRing className="size-4 text-primary shrink-0 mt-0.5" />
+                    <p className="text-xs text-foreground leading-relaxed">
+                      {pushActivated
+                        ? "Đã bật thông báo khi có người góp quỹ!"
+                        : "Nhận báo ngay khi người nhà góp tiền, được duyệt hoặc thả tim động viên."}
+                    </p>
+                  </div>
+                  {!pushActivated && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={enablingPush}
+                        onClick={handleEnablePushInOnboarding}
+                        className="h-9 flex-1 rounded-xl font-bold text-xs"
+                      >
+                        {enablingPush ? (
+                          <>
+                            <Loader2 className="size-3.5 animate-spin" />
+                            Đang bật...
+                          </>
+                        ) : (
+                          "Bật thông báo khi có người góp quỹ"
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={enablingPush}
+                        onClick={() => {
+                          onDismissPushFor3Days?.();
+                          handleFinish();
+                        }}
+                        className="h-9 rounded-xl text-xs font-semibold text-muted-foreground"
+                      >
+                        Để sau
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

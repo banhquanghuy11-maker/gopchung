@@ -6,15 +6,18 @@ import type { PwaInstallState } from "@/hooks/usePwaInstall";
 
 interface InstallAppBannerProps {
   pwa: PwaInstallState;
+  mode?: "in_app_browser" | "install_pwa";
   onOpenInstallGuide: () => void;
 }
 
 export function InstallAppBanner({
   pwa,
+  mode,
   onOpenInstallGuide,
 }: InstallAppBannerProps) {
+  const isInApp = mode === "in_app_browser" || pwa.isInAppBrowser;
   const handlePrimaryClick = async () => {
-    if (pwa.canPromptInstall) {
+    if (!isInApp && pwa.canPromptInstall) {
       const outcome = await pwa.triggerNativeInstall();
       if (outcome !== "unavailable") {
         return;
@@ -36,12 +39,16 @@ export function InstallAppBanner({
 
         <div className="min-w-0 flex-1">
           <p className="text-xs sm:text-sm font-bold text-foreground truncate">
-            Cài CoNest lên màn hình chính
+            {isInApp
+              ? "Mở bằng trình duyệt gốc"
+              : "Cài CoNest lên màn hình chính"}
           </p>
           <p className="text-[11px] text-muted-foreground truncate">
-            {pwa.isInAppBrowser
-              ? "Mở bằng Safari / Chrome để cài app"
-              : "Mở nhanh 1 chạm như app thật"}
+            {isInApp
+              ? "Để cài app & nhận thông báo đẩy"
+              : mode === "install_pwa"
+                ? "Thêm ra màn hình chính để bật thông báo"
+                : "Mở nhanh 1 chạm như app thật"}
           </p>
         </div>
 
@@ -51,7 +58,7 @@ export function InstallAppBanner({
           onClick={handlePrimaryClick}
           className="h-8 rounded-xl px-3 text-xs font-bold shrink-0"
         >
-          {pwa.canPromptInstall ? (
+          {!isInApp && pwa.canPromptInstall ? (
             <>
               <Download className="size-3.5" />
               Cài ngay
