@@ -9,19 +9,25 @@ import {
   createGoalSchema,
   createLedgerEntrySchema,
   deleteGoalSchema,
+  deleteMilestoneSchema,
   isValidReceiptPath,
   joinGoalSchema,
+  recordSpecialEntrySchema,
   reviewLedgerEntrySchema,
+  saveMilestoneSchema,
   savePhaseSchema,
   simpleMonthlyTargetSchema,
   updateGoalBankSchema,
   updateGoalSettingsSchema,
   updateGoalStatusSchema,
   updateMemberRoleSchema,
+  updateReminderDaySchema,
 } from "@/lib/phase2/schemas";
 import { findBankByBin, normalizeAccountNo, toTransferAscii } from "@/lib/banks";
+import { buildDefaultMilestones } from "@/lib/calendarReminder";
 import { getDreamByCategory, resolveGoalCover } from "@/lib/dreams";
 import { toISODateLocal } from "@/lib/finance/goalHelpers";
+import { formatVND } from "@/lib/format";
 import {
   extractFieldErrors,
   mapDatabaseError,
@@ -61,6 +67,55 @@ async function requireAuthenticatedUser() {
   }
 
   return { error: null, supabase, user };
+}
+
+async function sendGoalNotificationBestEffort(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  params: {
+    goalId: string;
+    recipientIds: string[];
+    type: string;
+    title: string;
+    body: string;
+    link: string;
+  }
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(params.recipientIds.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    return;
+  }
+  try {
+    await supabase.rpc("send_goal_notification", {
+      p_goal_id: params.goalId,
+      p_recipient_ids: uniqueIds,
+      p_type: params.type,
+      p_title: params.title,
+      p_body: params.body,
+      p_link: params.link,
+    });
+  } catch {
+    // Thông báo là tác vụ phụ trợ — không làm gián đoạn thao tác chính của người dùng.
+  }
+}
+
+async function getDisplayNameForUser(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  fallback?: string
+): Promise<string> {
+  try {
+    const { data } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+    if (typeof data?.full_name === "string" && data.full_name.trim()) {
+      return data.full_name.trim();
+    }
+  } catch {
+    // Dùng fallback
+  }
+  return fallback || "Một thành viên";
 }
 
 export async function createGoalAction(payload: {
@@ -685,12 +740,19 @@ export async function createLedgerEntryAction(payload: {
   // WITHDRAWAL lưu số âm để tổng amount VERIFIED phản ánh đúng số dư thực tế
   const signedAmount =
     type === "WITHDRAWAL" ? -Math.abs(amount) : Math.abs(amount);
+  const entryType =
+    type === "INTEREST"
+      ? "INTEREST"
+      : type === "WITHDRAWAL"
+        ? "EXPENSE"
+        : "CONTRIBUTION";
 
   const { error } = await supabase.from("ledger_entries").insert({
     goal_id: goalId,
     user_id: user.id,
     amount: signedAmount,
     type,
+    entry_type: entryType,
     status: "PENDING",
     receipt_url: normalizedReceiptPath,
     note: note?.trim() || null,
@@ -709,12 +771,150 @@ export async function createLedgerEntryAction(payload: {
     };
   }
 
+  // Báo cho các Trưởng quỹ / Thủ quỹ (trừ chính người gửi)
+  const [{ data: reviewers }, { data: goalInfo }, senderName] =
+    await Promise.all([
+      supabase
+        .from("goal_members")
+        .select("user_id")
+        .eq("goal_id", goalId)
+        .in("role", ["OWNER", "TREASURER"]),
+      supabase.from("goals").select("name").eq("id", goalId).maybeSingle(),
+      getDisplayNameForUser(
+        supabase,
+        user.id,
+        typeof user.user_metadata?.full_name === "string"
+          ? user.user_metadata.full_name.trim()
+          : user.email ?? undefined
+      ),
+    ]);
+
+  const recipientIds = (reviewers ?? [])
+    .map((r) => r.user_id)
+    .filter((id) => id !== user.id);
+
+  await sendGoalNotificationBestEffort(supabase, {
+    goalId,
+    recipientIds,
+    type: "NEW_CONTRIBUTION",
+    title: `${senderName} vừa gửi khoản đóng góp`,
+    body: `${formatVND(Math.abs(amount))} vào quỹ "${goalInfo?.name ?? "gia đình"}" — chờ xác nhận.`,
+    link: `/goals/${goalId}`,
+  });
+
   revalidatePath(`/goals/${goalId}`);
   revalidatePath("/dashboard");
 
   return {
     status: "success",
     message: "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền.",
+  };
+}
+
+export async function createSpecialEntryAction(payload: {
+  goalId: string;
+  entryType: "INTEREST" | "EXPENSE";
+  amount: number;
+  transactionDate: string;
+  note?: string;
+  receiptPath?: string | null;
+  idempotencyKey: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = recordSpecialEntrySchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin giao dịch.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const {
+    goalId,
+    entryType,
+    amount,
+    transactionDate,
+    note,
+    receiptPath,
+    idempotencyKey,
+  } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message:
+        "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có quyền ghi lãi tiết kiệm hoặc giải ngân.",
+    };
+  }
+
+  const normalizedReceiptPath =
+    entryType === "EXPENSE" ? receiptPath?.trim() || null : null;
+  if (
+    normalizedReceiptPath &&
+    !isValidReceiptPath(normalizedReceiptPath, goalId, user.id)
+  ) {
+    return {
+      status: "error",
+      message: "Đường dẫn ảnh hóa đơn không hợp lệ.",
+    };
+  }
+
+  const legacyType = entryType === "INTEREST" ? "INTEREST" : "WITHDRAWAL";
+  const { error } = await supabase.from("ledger_entries").insert({
+    goal_id: goalId,
+    user_id: user.id,
+    amount: Math.abs(amount),
+    type: legacyType,
+    entry_type: entryType,
+    status: "VERIFIED",
+    receipt_url: normalizedReceiptPath,
+    note: note?.trim() || null,
+    transaction_date: transactionDate,
+    idempotency_key: idempotencyKey,
+    verified_by: user.id,
+    verified_at: new Date().toISOString(),
+  });
+
+  if (error) {
+    if (normalizedReceiptPath && error.code !== "23505") {
+      await supabase.storage.from("receipts").remove([normalizedReceiptPath]);
+    }
+    return {
+      status: "error",
+      message: mapDatabaseError(
+        error,
+        entryType === "INTEREST"
+          ? "Không thể ghi nhận tiền lãi tiết kiệm."
+          : "Không thể ghi nhận khoản giải ngân."
+      ),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  revalidatePath("/dashboard");
+
+  return {
+    status: "success",
+    message:
+      entryType === "INTEREST"
+        ? "Đã ghi nhận lãi tiết kiệm vào quỹ!"
+        : "Đã ghi nhận khoản giải ngân / chi quỹ!",
   };
 }
 
@@ -763,7 +963,7 @@ export async function reviewLedgerEntryAction(payload: {
     .eq("id", entryId)
     .eq("goal_id", goalId)
     .eq("status", "PENDING")
-    .select("id")
+    .select("id, user_id, amount")
     .maybeSingle();
 
   if (error) {
@@ -778,6 +978,29 @@ export async function reviewLedgerEntryAction(payload: {
       status: "error",
       message: "Giao dịch này không còn ở trạng thái Chờ duyệt.",
     };
+  }
+
+  if (updated.user_id && updated.user_id !== user.id) {
+    const [{ data: goalInfo }, reviewerName] = await Promise.all([
+      supabase.from("goals").select("name").eq("id", goalId).maybeSingle(),
+      getDisplayNameForUser(supabase, user.id, "Trưởng quỹ"),
+    ]);
+
+    const amountText = formatVND(Math.abs(Number(updated.amount) || 0));
+    await sendGoalNotificationBestEffort(supabase, {
+      goalId,
+      recipientIds: [updated.user_id],
+      type: decision === "VERIFIED" ? "ENTRY_VERIFIED" : "ENTRY_REJECTED",
+      title:
+        decision === "VERIFIED"
+          ? "Khoản đóng góp đã được xác nhận"
+          : "Khoản đóng góp chưa được duyệt",
+      body:
+        decision === "VERIFIED"
+          ? `${reviewerName} đã xác nhận ${amountText} trong quỹ "${goalInfo?.name ?? "gia đình"}".`
+          : `${reviewerName} đã từ chối khoản ${amountText} trong quỹ "${goalInfo?.name ?? "gia đình"}". Vui lòng kiểm tra lại.`,
+      link: `/goals/${goalId}`,
+    });
   }
 
   revalidatePath(`/goals/${goalId}`);
@@ -1211,7 +1434,7 @@ export async function toggleEntryReactionAction(payload: {
 
   const { data: entry } = await supabase
     .from("ledger_entries")
-    .select("id, status")
+    .select("id, status, user_id, amount")
     .eq("id", entryId)
     .eq("goal_id", goalId)
     .maybeSingle();
@@ -1262,8 +1485,316 @@ export async function toggleEntryReactionAction(payload: {
     };
   }
 
+  if (entry.user_id && entry.user_id !== user.id) {
+    const emojiLabel =
+      emoji === "heart" ? "thả tim ❤️" : emoji === "clap" ? "vỗ tay 👏" : "tiếp lửa 🔥";
+    const senderName = await getDisplayNameForUser(supabase, user.id);
+    await sendGoalNotificationBestEffort(supabase, {
+      goalId,
+      recipientIds: [entry.user_id],
+      type: "ENTRY_REACTION",
+      title: `${senderName} đã ${emojiLabel}`,
+      body: `Động viên khoản ${formatVND(Math.abs(Number(entry.amount) || 0))} của bạn.`,
+      link: `/goals/${goalId}`,
+    });
+  }
+
   revalidatePath(`/goals/${goalId}`);
   return { status: "success", data: { active: true } };
+}
+
+export async function saveMilestoneAction(payload: {
+  id?: string;
+  goalId: string;
+  title: string;
+  targetAmount: number;
+  sortOrder?: number;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = saveMilestoneSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: "Vui lòng kiểm tra lại thông tin cột mốc.",
+      fieldErrors: extractFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { id, goalId, title, targetAmount, sortOrder } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có thể chỉnh sửa cột mốc.",
+    };
+  }
+
+  if (id) {
+    const { error } = await supabase
+      .from("goal_milestones")
+      .update({
+        title,
+        target_amount: targetAmount,
+        ...(sortOrder !== undefined ? { sort_order: sortOrder } : {}),
+      })
+      .eq("id", id)
+      .eq("goal_id", goalId);
+
+    if (error) {
+      return {
+        status: "error",
+        message: mapDatabaseError(error, "Không thể cập nhật cột mốc."),
+      };
+    }
+  } else {
+    const { error } = await supabase.from("goal_milestones").insert({
+      goal_id: goalId,
+      title,
+      target_amount: targetAmount,
+      sort_order: sortOrder ?? 0,
+    });
+
+    if (error) {
+      return {
+        status: "error",
+        message: mapDatabaseError(error, "Không thể thêm cột mốc mới."),
+      };
+    }
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  return {
+    status: "success",
+    message: id ? "Đã cập nhật cột mốc!" : "Đã thêm cột mốc mới!",
+  };
+}
+
+export async function deleteMilestoneAction(payload: {
+  goalId: string;
+  milestoneId: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = deleteMilestoneSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { status: "error", message: "Yêu cầu xóa cột mốc không hợp lệ." };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, milestoneId } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có thể xóa cột mốc.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("goal_milestones")
+    .delete()
+    .eq("id", milestoneId)
+    .eq("goal_id", goalId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể xóa cột mốc."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  return { status: "success", message: "Đã xóa cột mốc." };
+}
+
+export async function seedDefaultMilestonesAction(payload: {
+  goalId: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId } = payload;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới có thể tạo cột mốc mẫu.",
+    };
+  }
+
+  const [{ data: goalInfo }, { count }] = await Promise.all([
+    supabase
+      .from("goals")
+      .select("category, target_amount")
+      .eq("id", goalId)
+      .maybeSingle(),
+    supabase
+      .from("goal_milestones")
+      .select("id", { count: "exact", head: true })
+      .eq("goal_id", goalId),
+  ]);
+
+  if (!goalInfo) {
+    return { status: "error", message: "Không tìm thấy quỹ." };
+  }
+
+  if ((count ?? 0) > 0) {
+    return {
+      status: "error",
+      message: "Quỹ đã có sẵn cột mốc. Bạn có thể sửa hoặc thêm mốc mới.",
+    };
+  }
+
+  const defaults = buildDefaultMilestones(
+    goalInfo.category,
+    Number(goalInfo.target_amount)
+  );
+  const { error } = await supabase.from("goal_milestones").insert(
+    defaults.map((m) => ({
+      goal_id: goalId,
+      title: m.title,
+      target_amount: m.targetAmount,
+      sort_order: m.sortOrder,
+    }))
+  );
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể tạo 4 cột mốc mẫu."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  return { status: "success", message: "Đã tạo nhanh 4 cột mốc hành trình!" };
+}
+
+export async function updateReminderDayAction(payload: {
+  goalId: string;
+  reminderDay: number;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const parsed = updateReminderDaySchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "Ngày nhắc không hợp lệ.",
+    };
+  }
+
+  const { supabase, user } = auth;
+  const { goalId, reminderDay } = parsed.data;
+
+  const { data: membership } = await supabase
+    .from("goal_members")
+    .select("role")
+    .eq("goal_id", goalId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (
+    !membership ||
+    (membership.role !== "OWNER" && membership.role !== "TREASURER")
+  ) {
+    return {
+      status: "error",
+      message: "Chỉ Trưởng quỹ hoặc Thủ quỹ mới lưu ngày nhắc mặc định của quỹ.",
+    };
+  }
+
+  const { error } = await supabase
+    .from("goals")
+    .update({ reminder_day: reminderDay })
+    .eq("id", goalId);
+
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể cập nhật ngày nhắc hằng tháng."),
+    };
+  }
+
+  revalidatePath(`/goals/${goalId}`);
+  return {
+    status: "success",
+    message: `Đã lưu ngày nhắc mặc định là ngày ${reminderDay} hằng tháng.`,
+  };
+}
+
+export async function markNotificationsReadAction(payload?: {
+  notificationId?: string;
+}): Promise<ActionResult> {
+  const auth = await requireAuthenticatedUser();
+  if (auth.error || !auth.supabase || !auth.user) {
+    return { status: "error", message: auth.error ?? "Chưa đăng nhập." };
+  }
+
+  const { supabase, user } = auth;
+  let query = supabase
+    .from("notifications")
+    .update({ is_read: true })
+    .eq("user_id", user.id);
+
+  if (payload?.notificationId) {
+    query = query.eq("id", payload.notificationId);
+  } else {
+    query = query.eq("is_read", false);
+  }
+
+  const { error } = await query;
+  if (error) {
+    return {
+      status: "error",
+      message: mapDatabaseError(error, "Không thể đánh dấu đã đọc."),
+    };
+  }
+
+  return { status: "success" };
 }
 
 export async function updateMemberRoleAction(payload: {

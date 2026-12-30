@@ -8,6 +8,7 @@ import {
   type ProfileRecentEntry,
 } from "@/components/profile/profile-workspace";
 import { computeContributionBadges } from "@/lib/badges";
+import { resolveEntryType } from "@/lib/finance/goalHelpers";
 import type {
   GoalMemberRole,
   GoalRow,
@@ -61,7 +62,9 @@ async function ProfileContent() {
         .eq("user_id", user.id),
       supabase
         .from("ledger_entries")
-        .select("id, goal_id, amount, status, transaction_date, note")
+        .select(
+          "id, goal_id, amount, status, entry_type, type, transaction_date, note"
+        )
         .eq("user_id", user.id)
         .order("transaction_date", { ascending: false }),
     ]);
@@ -88,7 +91,14 @@ async function ProfileContent() {
   const typedEntries = ((myEntries ?? []) as Array<
     Pick<
       LedgerEntryRow,
-      "id" | "goal_id" | "amount" | "status" | "transaction_date" | "note"
+      | "id"
+      | "goal_id"
+      | "amount"
+      | "status"
+      | "entry_type"
+      | "type"
+      | "transaction_date"
+      | "note"
     >
   >).map((e) => ({
     ...e,
@@ -112,7 +122,7 @@ async function ProfileContent() {
   const contributedByGoal = new Map<string, number>();
 
   for (const e of typedEntries) {
-    if (e.status === "VERIFIED") {
+    if (e.status === "VERIFIED" && resolveEntryType(e) === "CONTRIBUTION") {
       contributedByGoal.set(
         e.goal_id,
         (contributedByGoal.get(e.goal_id) ?? 0) + e.amount
@@ -133,6 +143,7 @@ async function ProfileContent() {
   });
 
   const recentEntries: ProfileRecentEntry[] = typedEntries
+    .filter((e) => resolveEntryType(e) === "CONTRIBUTION")
     .slice(0, 15)
     .map((e) => ({
       id: e.id,

@@ -1,3 +1,4 @@
+import { resolveEntryType } from "@/lib/finance/goalHelpers";
 import type { LedgerEntryRow } from "@/types/database";
 
 export type BadgeId =
@@ -27,11 +28,16 @@ export interface ContributionStats {
  * Pure function — không phụ thuộc React hay database.
  */
 export function computeContributionBadges(params: {
-  entries: Array<Pick<LedgerEntryRow, "amount" | "status" | "transaction_date">>;
+  entries: Array<
+    Pick<LedgerEntryRow, "amount" | "status" | "transaction_date"> &
+      Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
+  >;
   isOwnerOfAnyGoal: boolean;
 }): ContributionStats {
+  // Chỉ tính các khoản CONTRIBUTION đã VERIFIED (không tính lãi tiết kiệm hay giải ngân chi quỹ).
   const verifiedEntries = params.entries.filter(
-    (entry) => entry.status === "VERIFIED"
+    (entry) =>
+      entry.status === "VERIFIED" && resolveEntryType(entry) === "CONTRIBUTION"
   );
 
   let totalContributed = 0;

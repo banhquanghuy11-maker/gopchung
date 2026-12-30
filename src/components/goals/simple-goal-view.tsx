@@ -6,12 +6,14 @@ import {
   AlertCircle,
   Archive,
   CalendarClock,
+  CalendarPlus,
   Check,
   CheckCircle2,
   ChevronRight,
   Copy,
   Download,
   FileImage,
+  Flag,
   Landmark,
   Link2,
   Loader2,
@@ -22,6 +24,7 @@ import {
   RotateCcw,
   Settings,
   Share2,
+  Sparkles,
   Trash2,
   Upload,
   UserMinus,
@@ -43,6 +46,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { BadgeList } from "@/components/badge-list";
+import { MonthlyChart } from "@/components/MonthlyChart";
 import { UserAvatar } from "@/components/UserAvatar";
 import { MoneyInput } from "@/components/money-input";
 import { CoverPicker } from "@/components/goals/cover-picker";
@@ -50,17 +54,22 @@ import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
 import { useToast } from "@/components/toast-provider";
 import {
   createLedgerEntryAction,
+  createSpecialEntryAction,
   deleteGoalAction,
+  deleteMilestoneAction,
   getReceiptSignedUrlAction,
   leaveGoalAction,
   removeMemberAction,
   reviewLedgerEntryAction,
+  saveMilestoneAction,
   saveSimpleMonthlyTargetAction,
+  seedDefaultMilestonesAction,
   toggleEntryReactionAction,
   updateGoalBankAction,
   updateGoalSettingsAction,
   updateGoalStatusAction,
   updateMemberRoleAction,
+  updateReminderDayAction,
 } from "@/app/goals/actions";
 import { computeContributionBadges } from "@/lib/badges";
 import {
@@ -69,6 +78,7 @@ import {
   buildVietQrUrl,
   findBankByBin,
 } from "@/lib/banks";
+import { buildMonthlyReminderIcs } from "@/lib/calendarReminder";
 import {
   getDreamByCategory,
   resolveGoalCover,
@@ -76,23 +86,33 @@ import {
 } from "@/lib/dreams";
 import {
   computeProgressPercent,
+  resolveEntryType,
   toISODateLocal,
+  type GoalFinancialSummary,
+  type MonthlyGrowthForecast,
 } from "@/lib/finance/goalHelpers";
 import {
   estimateMonthsRemaining,
   formatSimpleDuration,
 } from "@/lib/finance/simpleGoal";
 import { formatDateVN, formatVND } from "@/lib/format";
-import { buildExportFilename, buildLedgerCsv } from "@/lib/exportCsv";
+import {
+  buildExportFilename,
+  buildLedgerCsv,
+  slugifyVietnamese,
+} from "@/lib/exportCsv";
 import {
   ALLOWED_RECEIPT_MIME_TYPES,
   MAX_RECEIPT_SIZE_BYTES,
 } from "@/lib/phase2/schemas";
 import {
+  ENTRY_TYPE_LABELS,
   LEDGER_STATUS_LABELS,
   ROLE_LABELS,
   type EntryReactionRow,
+  type EntryType,
   type GoalMemberRole,
+  type GoalMilestoneRow,
   type GoalRow,
   type LedgerEntryRow,
   type LedgerEntryStatus,
@@ -112,11 +132,30 @@ interface SimpleGoalViewProps {
   currentUserName: string;
   currentUserRole: GoalMemberRole;
   verifiedBalance: number;
+  financials: GoalFinancialSummary;
+  milestones: GoalMilestoneRow[];
+  monthlyForecast: MonthlyGrowthForecast;
   entries: LedgerEntryRow[];
   members: SimpleMemberCardData[];
   memberNames: Record<string, string>;
   memberAvatars: Record<string, string | null>;
   initialReactions: EntryReactionRow[];
+}
+
+async function fireCelebrationConfetti(isMilestone = false): Promise<void> {
+  try {
+    const confettiModule = await import("canvas-confetti");
+    const confetti = confettiModule.default;
+    confetti({
+      particleCount: isMilestone ? 95 : 65,
+      spread: isMilestone ? 76 : 58,
+      origin: { y: 0.65 },
+      colors: ["#10b981", "#14b8a6", "#f59e0b", "#38bdf8", "#a78bfa"],
+      disableForReducedMotion: true,
+    });
+  } catch {
+    // Bỏ qua nếu môi trường không hỗ trợ canvas
+  }
 }
 
 const REACTION_OPTIONS: Array<{ emoji: ReactionEmoji; icon: string; label: string }> = [
@@ -146,6 +185,9 @@ export function SimpleGoalView({
   currentUserName,
   currentUserRole,
   verifiedBalance,
+  financials,
+  milestones,
+  monthlyForecast,
   entries,
   members,
   memberNames,
@@ -198,8 +240,9 @@ export function SimpleGoalView({
     0
   );
 
-  // Dialog ghi nhận đóng góp (3 bước + VietQR)
+  // Dialog ghi nhận giao dịch (3 tab cho OWNER/TREASURER: Đóng góp / Lãi tiết kiệm / Giải ngân)
   const [contributeOpen, setContributeOpen] = React.useState(false);
+  const [recordMode, setRecordMode] = React.useState<EntryType>("CONTRIBUTION");
   const [amount, setAmount] = React.useState(0);
   const [debouncedQrAmount, setDebouncedQrAmount] = React.useState(0);
   const [qrLoading, setQrLoading] = React.useState(false);
@@ -215,8 +258,46 @@ export function SimpleGoalView({
   const submitKeyRef = React.useRef<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  // Dialog Cột mốc hành trình (Milestones)
+  const [milestoneDialogOpen, setMilestoneDialogOpen] = React.useState(false);
+  const [editingMilestoneId, setEditingMilestoneId] = React.useState<
+    string | null
+  >(null);
+  const [milestoneTitle, setMilestoneTitle] = React.useState("");
+  const [milestoneTarget, setMilestoneTarget] = React.useState(0);
+  const [savingMilestone, setSavingMilestone] = React.useState(false);
+  const [seedingMilestones, setSeedingMilestones] = React.useState(false);
+  const [deletingMilestoneId, setDeletingMilestoneId] = React.useState<
+    string | null
+  >(null);
+
+  // Dialog Lịch nhắc đóng quỹ hằng tháng (.ics)
+  const [reminderOpen, setReminderOpen] = React.useState(false);
+  const [reminderDay, setReminderDay] = React.useState<number>(
+    Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
+  );
+  const [savingReminderDay, setSavingReminderDay] = React.useState(false);
+
+  const sortedMilestones = React.useMemo(
+    () =>
+      [...milestones].sort(
+        (a, b) =>
+          Number(a.target_amount) - Number(b.target_amount) ||
+          Number(a.sort_order) - Number(b.sort_order)
+      ),
+    [milestones]
+  );
+
+  const nextMilestoneIndex = React.useMemo(
+    () =>
+      sortedMilestones.findIndex(
+        (m) => verifiedBalance < Number(m.target_amount)
+      ),
+    [sortedMilestones, verifiedBalance]
+  );
+
   React.useEffect(() => {
-    if (!contributeOpen || !hasBankAccount) {
+    if (!contributeOpen || !hasBankAccount || recordMode !== "CONTRIBUTION") {
       return;
     }
     const timer = window.setTimeout(() => {
@@ -225,7 +306,7 @@ export function SimpleGoalView({
       setQrError(false);
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [amount, contributeOpen, hasBankAccount]);
+  }, [amount, contributeOpen, hasBankAccount, recordMode]);
 
   const vietQrUrl = React.useMemo(() => {
     if (!hasBankAccount) {
@@ -381,6 +462,7 @@ export function SimpleGoalView({
   const [statusFilter, setStatusFilter] = React.useState<
     "ALL" | LedgerEntryStatus
   >("ALL");
+  const [typeFilter, setTypeFilter] = React.useState<"ALL" | EntryType>("ALL");
 
   const [reviewingId, setReviewingId] = React.useState<string | null>(null);
   const [updatingRoleUserId, setUpdatingRoleUserId] = React.useState<
@@ -399,15 +481,23 @@ export function SimpleGoalView({
       if (statusFilter !== "ALL" && entry.status !== statusFilter) {
         return false;
       }
+      if (typeFilter !== "ALL" && resolveEntryType(entry) !== typeFilter) {
+        return false;
+      }
       return true;
     });
-  }, [entries, memberFilter, statusFilter]);
+  }, [entries, memberFilter, statusFilter, typeFilter]);
 
+  // Chỉ lấy khoản đóng góp (CONTRIBUTION) cho hồ sơ cá nhân thành viên
   const selectedMemberEntries = React.useMemo(() => {
     if (!selectedMember) {
       return [];
     }
-    return entries.filter((e) => e.user_id === selectedMember.userId);
+    return entries.filter(
+      (e) =>
+        e.user_id === selectedMember.userId &&
+        resolveEntryType(e) === "CONTRIBUTION"
+    );
   }, [entries, selectedMember]);
 
   const selectedMemberVerifiedEntries = React.useMemo(() => {
@@ -703,10 +793,11 @@ export function SimpleGoalView({
     setContributeError(null);
 
     let uploadedPath: string | null = null;
-    const supabase = receiptFile ? createClient() : null;
+    const needsReceipt = recordMode !== "INTEREST";
+    const supabase = needsReceipt && receiptFile ? createClient() : null;
 
     try {
-      if (receiptFile && supabase) {
+      if (needsReceipt && receiptFile && supabase) {
         const ext = ALLOWED_RECEIPT_MIME_TYPES[receiptFile.type] ?? "jpg";
         const filePath = `${goal.id}/${currentUserId}/${crypto.randomUUID()}.${ext}`;
 
@@ -729,15 +820,26 @@ export function SimpleGoalView({
         submitKeyRef.current = crypto.randomUUID();
       }
 
-      const result = await createLedgerEntryAction({
-        goalId: goal.id,
-        amount,
-        type: "DEPOSIT",
-        transactionDate: txDate,
-        note,
-        receiptPath: uploadedPath,
-        idempotencyKey: submitKeyRef.current,
-      });
+      const result =
+        recordMode === "CONTRIBUTION"
+          ? await createLedgerEntryAction({
+              goalId: goal.id,
+              amount,
+              type: "DEPOSIT",
+              transactionDate: txDate,
+              note,
+              receiptPath: uploadedPath,
+              idempotencyKey: submitKeyRef.current,
+            })
+          : await createSpecialEntryAction({
+              goalId: goal.id,
+              entryType: recordMode,
+              amount,
+              transactionDate: txDate,
+              note,
+              receiptPath: recordMode === "EXPENSE" ? uploadedPath : null,
+              idempotencyKey: submitKeyRef.current,
+            });
 
       if (result.status === "error") {
         if (
@@ -754,6 +856,20 @@ export function SimpleGoalView({
         return;
       }
 
+      // Kiểm tra nếu khoản lãi vừa ghi giúp vượt cột mốc mới
+      let crossedMilestone: GoalMilestoneRow | undefined;
+      if (recordMode === "INTEREST") {
+        const nextBalance = verifiedBalance + Math.abs(amount);
+        crossedMilestone = sortedMilestones.find(
+          (m) =>
+            verifiedBalance < Number(m.target_amount) &&
+            nextBalance >= Number(m.target_amount)
+        );
+        if (crossedMilestone) {
+          void fireCelebrationConfetti(true);
+        }
+      }
+
       submitKeyRef.current = null;
       setContributeOpen(false);
       setAmount(0);
@@ -763,7 +879,10 @@ export function SimpleGoalView({
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-      const okMsg = "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền.";
+      const okMsg =
+        crossedMilestone
+          ? `Đã ghi nhận lãi tiết kiệm & chúc mừng vượt mốc "${crossedMilestone.title}"!`
+          : result.message ?? "Đã gửi! Chờ Trưởng quỹ xác nhận đã nhận tiền.";
       setBanner({ type: "success", message: okMsg });
       toast.success(okMsg);
       router.refresh();
@@ -777,6 +896,109 @@ export function SimpleGoalView({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const openAddMilestone = () => {
+    setEditingMilestoneId(null);
+    setMilestoneTitle("");
+    setMilestoneTarget(0);
+    setMilestoneDialogOpen(true);
+  };
+
+  const openEditMilestone = (m: GoalMilestoneRow) => {
+    setEditingMilestoneId(m.id);
+    setMilestoneTitle(m.title);
+    setMilestoneTarget(Number(m.target_amount));
+    setMilestoneDialogOpen(true);
+  };
+
+  const handleSaveMilestone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingMilestone(true);
+    const result = await saveMilestoneAction({
+      id: editingMilestoneId ?? undefined,
+      goalId: goal.id,
+      title: milestoneTitle,
+      targetAmount: milestoneTarget,
+      sortOrder: editingMilestoneId ? undefined : sortedMilestones.length + 1,
+    });
+    setSavingMilestone(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Chưa lưu được cột mốc.");
+      return;
+    }
+
+    setMilestoneDialogOpen(false);
+    toast.success(result.message ?? "Đã lưu cột mốc!");
+    router.refresh();
+  };
+
+  const handleDeleteMilestone = async (milestoneId: string) => {
+    setDeletingMilestoneId(milestoneId);
+    const result = await deleteMilestoneAction({
+      goalId: goal.id,
+      milestoneId,
+    });
+    setDeletingMilestoneId(null);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Chưa xóa được cột mốc.");
+      return;
+    }
+    toast.success("Đã xóa cột mốc.");
+    router.refresh();
+  };
+
+  const handleSeedMilestones = async () => {
+    setSeedingMilestones(true);
+    const result = await seedDefaultMilestonesAction({ goalId: goal.id });
+    setSeedingMilestones(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Không tạo được cột mốc mẫu.");
+      return;
+    }
+    toast.success("Đã tạo nhanh 4 cột mốc hành trình!");
+    router.refresh();
+  };
+
+  const handleDownloadIcs = () => {
+    const goalUrl = origin ? `${origin}/goals/${goal.id}` : `/goals/${goal.id}`;
+    const icsContent = buildMonthlyReminderIcs({
+      goalId: goal.id,
+      goalName: goal.name,
+      goalUrl,
+      reminderDay,
+    });
+    const blob = new Blob([icsContent], {
+      type: "text/calendar;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `conest-nhac-gop-${slugifyVietnamese(goal.name)}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success("Đã tải lịch nhắc (.ics)! Mở tệp để lưu vào lịch máy.");
+  };
+
+  const handleSaveReminderDay = async () => {
+    setSavingReminderDay(true);
+    const result = await updateReminderDayAction({
+      goalId: goal.id,
+      reminderDay,
+    });
+    setSavingReminderDay(false);
+
+    if (result.status === "error") {
+      toast.error(result.message ?? "Không lưu được ngày nhắc.");
+      return;
+    }
+    toast.success(result.message ?? "Đã lưu ngày nhắc mặc định.");
+    router.refresh();
   };
 
   const handleSaveMyTarget = async (e: React.FormEvent) => {
@@ -809,6 +1031,7 @@ export function SimpleGoalView({
     entryId: string,
     decision: "VERIFIED" | "REJECTED"
   ) => {
+    const targetEntry = entries.find((e) => e.id === entryId);
     setReviewingId(entryId);
     setBanner(null);
 
@@ -827,10 +1050,34 @@ export function SimpleGoalView({
       return;
     }
 
-    const okMsg =
+    let okMsg =
       decision === "VERIFIED"
         ? "Đã xác nhận nhận được tiền!"
         : "Đã từ chối khoản này.";
+
+    if (decision === "VERIFIED") {
+      const kind = targetEntry ? resolveEntryType(targetEntry) : "CONTRIBUTION";
+      const delta = targetEntry
+        ? kind === "EXPENSE"
+          ? -Math.abs(targetEntry.amount)
+          : kind === "INTEREST"
+            ? Math.abs(targetEntry.amount)
+            : targetEntry.amount
+        : 0;
+      const nextBalance = verifiedBalance + delta;
+      const crossedMilestone = sortedMilestones.find(
+        (m) =>
+          verifiedBalance < Number(m.target_amount) &&
+          nextBalance >= Number(m.target_amount)
+      );
+      if (crossedMilestone) {
+        okMsg = `Đã xác nhận & chúc mừng cả nhà vừa vượt cột mốc "${crossedMilestone.title}"!`;
+        void fireCelebrationConfetti(true);
+      } else {
+        void fireCelebrationConfetti(false);
+      }
+    }
+
     setBanner({ type: "success", message: okMsg });
     toast.success(okMsg);
     router.refresh();
@@ -993,30 +1240,63 @@ export function SimpleGoalView({
           </div>
         </GoalCoverBanner>
 
-        {/* Thanh ước tính thời gian & 2 nút hành động chính */}
+        {/* Thanh chỉ số phụ (Lãi / Giải ngân), ước tính thời gian & hành động */}
         <CardContent className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <CalendarClock className="size-4 text-primary shrink-0" />
-            {monthsRemaining === 0 ? (
-              <span className="font-bold text-primary">
-                Chúc mừng cả nhà đã đạt đủ mục tiêu!
-              </span>
-            ) : monthsRemaining !== null ? (
-              <span className="text-foreground">
-                Dự kiến còn khoảng{" "}
-                <strong className="text-primary">
-                  {formatSimpleDuration(monthsRemaining)}
-                </strong>{" "}
-                <span className="text-muted-foreground tabular-nums">
-                  (cả nhà góp {formatVND(totalMonthlyTarget)}/tháng)
+          {(financials.totalInterest > 0 || financials.totalExpense > 0) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold tabular-nums">
+              {financials.totalInterest > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200/80 px-3 py-1 text-teal-800">
+                  + {formatVND(financials.totalInterest)} tiền lãi
                 </span>
-              </span>
-            ) : (
-              <span className="text-muted-foreground">
-                Nhập mức góp dự kiến mỗi tháng bên dưới để ước tính ngày hoàn
-                thành.
-              </span>
-            )}
+              )}
+              {financials.totalExpense > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 border border-orange-200/80 px-3 py-1 text-orange-800">
+                  - {formatVND(financials.totalExpense)} đã giải ngân
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <CalendarClock className="size-4 text-primary shrink-0" />
+              {monthsRemaining === 0 ? (
+                <span className="font-bold text-primary">
+                  Chúc mừng cả nhà đã đạt đủ mục tiêu!
+                </span>
+              ) : monthsRemaining !== null ? (
+                <span className="text-foreground">
+                  Dự kiến còn khoảng{" "}
+                  <strong className="text-primary">
+                    {formatSimpleDuration(monthsRemaining)}
+                  </strong>{" "}
+                  <span className="text-muted-foreground tabular-nums">
+                    (cả nhà góp {formatVND(totalMonthlyTarget)}/tháng)
+                  </span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  Nhập mức góp dự kiến mỗi tháng bên dưới để ước tính ngày hoàn
+                  thành.
+                </span>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setReminderDay(
+                  Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
+                );
+                setReminderOpen(true);
+              }}
+              className="h-8 rounded-full bg-card text-xs font-semibold shrink-0"
+            >
+              <CalendarPlus className="size-3.5 text-primary" />
+              Nhắc lịch hằng tháng
+            </Button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1025,6 +1305,7 @@ export function SimpleGoalView({
                 type="button"
                 size="lg"
                 onClick={() => {
+                  setRecordMode("CONTRIBUTION");
                   setContributeError(null);
                   setQrError(false);
                   setContributeOpen(true);
@@ -1141,6 +1422,145 @@ export function SimpleGoalView({
           </div>
         </CardContent>
       </Card>
+
+      {/* CỘT MỐC HÀNH TRÌNH */}
+      <Card className="rounded-2xl shadow-sm">
+        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <CardTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
+            <Flag className="size-4 text-primary" />
+            Cột mốc hành trình
+          </CardTitle>
+
+          {canConfirm && (
+            <div className="flex flex-wrap items-center gap-2">
+              {sortedMilestones.length === 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={seedingMilestones}
+                  onClick={handleSeedMilestones}
+                  className="h-8 rounded-xl text-xs font-semibold"
+                >
+                  {seedingMilestones ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="size-3.5" />
+                  )}
+                  Tạo nhanh 4 mốc mẫu
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={openAddMilestone}
+                className="h-8 rounded-xl bg-card text-xs font-semibold"
+              >
+                <Plus className="size-3.5" />
+                Thêm cột mốc
+              </Button>
+            </div>
+          )}
+        </CardHeader>
+
+        <CardContent>
+          {sortedMilestones.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-3">
+              {canConfirm
+                ? 'Chia nhỏ mục tiêu giúp cả nhà có thêm động lực. Bấm "Tạo nhanh 4 mốc mẫu" để bắt đầu ngay.'
+                : "Trưởng quỹ chưa thiết lập các cột mốc hành trình."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {sortedMilestones.map((m, idx) => {
+                const target = Number(m.target_amount);
+                const reached = verifiedBalance >= target;
+                const isNext = idx === nextMilestoneIndex;
+                const remaining = Math.max(0, target - verifiedBalance);
+
+                return (
+                  <div
+                    key={m.id}
+                    className={cn(
+                      "rounded-xl border p-3.5 space-y-2 transition-colors relative",
+                      reached
+                        ? "border-emerald-300 bg-emerald-50/70"
+                        : isNext
+                          ? "border-primary/50 bg-white ring-1 ring-primary/20 shadow-xs"
+                          : "border-border bg-slate-50/70"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={cn(
+                            "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                            reached
+                              ? "bg-emerald-600 text-white"
+                              : isNext
+                                ? "bg-primary/15 text-primary ring-2 ring-primary/30"
+                                : "bg-slate-200 text-slate-600"
+                          )}
+                        >
+                          {reached ? <Check className="size-3.5" /> : idx + 1}
+                        </span>
+                        <p className="text-sm font-bold text-foreground truncate">
+                          {m.title}
+                        </p>
+                      </div>
+
+                      {canConfirm && (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openEditMilestone(m)}
+                            aria-label={`Sửa cột mốc ${m.title}`}
+                            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-white/70"
+                          >
+                            <Pencil className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingMilestoneId === m.id}
+                            onClick={() => handleDeleteMilestone(m.id)}
+                            aria-label={`Xóa cột mốc ${m.title}`}
+                            className="p-1 text-muted-foreground hover:text-destructive rounded-md hover:bg-white/70 disabled:opacity-50"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-0.5 tabular-nums">
+                      <p className="text-sm font-bold text-slate-900">
+                        {formatVND(target)}
+                      </p>
+                      {reached ? (
+                        <p className="text-xs font-semibold text-emerald-700">
+                          Đã đạt cột mốc
+                        </p>
+                      ) : isNext ? (
+                        <p className="text-xs font-semibold text-primary">
+                          Còn thiếu {formatVND(remaining)}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          Chặng tiếp theo
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* BIỂU ĐỒ TĂNG TRƯỞNG 6 THÁNG & DỰ BÁO THÔNG MINH */}
+      <MonthlyChart forecast={monthlyForecast} />
 
       {/* PHẦN 2: THỐNG KÊ TỪNG THÀNH VIÊN */}
       <section className="space-y-3">
@@ -1363,19 +1783,52 @@ export function SimpleGoalView({
               </button>
             ))}
           </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {(
+              [
+                { value: "ALL", label: "Mọi loại" },
+                { value: "CONTRIBUTION", label: "Đóng góp" },
+                { value: "INTEREST", label: "Lãi tiết kiệm" },
+                { value: "EXPENSE", label: "Giải ngân" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setTypeFilter(opt.value)}
+                className={cn(
+                  "h-7 rounded-lg border px-2.5 text-xs font-semibold transition-colors",
+                  typeFilter === opt.value
+                    ? opt.value === "INTEREST"
+                      ? "border-teal-500 bg-teal-50 text-teal-800"
+                      : opt.value === "EXPENSE"
+                        ? "border-orange-500 bg-orange-50 text-orange-800"
+                        : "border-slate-800 bg-slate-800 text-white"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </CardHeader>
 
         <CardContent>
           {filteredEntries.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
-              Chưa có khoản đóng góp nào phù hợp.
+              Chưa có khoản nào phù hợp với bộ lọc hiện tại.
             </p>
           ) : (
             <div className="space-y-3">
               {filteredEntries.map((entry) => {
                 const authorName = memberNames[entry.user_id] ?? "Thành viên";
                 const isBusy = reviewingId === entry.id;
-                const isPositive = entry.amount >= 0;
+                const entryKind = resolveEntryType(entry);
+                const absAmount = Math.abs(entry.amount);
+                const isExpense = entryKind === "EXPENSE";
+                const isInterest = entryKind === "INTEREST";
+                const isPositive = !isExpense && entry.amount >= 0;
 
                 return (
                   <div
@@ -1392,10 +1845,22 @@ export function SimpleGoalView({
                           className="mt-0.5"
                         />
                         <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-bold text-base text-foreground">
                               {authorName}
                             </span>
+                            <Badge
+                              className={cn(
+                                "text-[11px] font-semibold border",
+                                isInterest
+                                  ? "bg-teal-50 text-teal-800 border-teal-200"
+                                  : isExpense
+                                    ? "bg-orange-50 text-orange-800 border-orange-200"
+                                    : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              )}
+                            >
+                              {ENTRY_TYPE_LABELS[entryKind]}
+                            </Badge>
                             <Badge
                               variant={
                                 entry.status === "VERIFIED"
@@ -1428,13 +1893,20 @@ export function SimpleGoalView({
                           "text-xl font-bold tabular-nums shrink-0",
                           entry.status === "REJECTED"
                             ? "line-through text-muted-foreground"
-                            : isPositive
-                              ? "text-emerald-700"
-                              : "text-rose-600"
+                            : isExpense
+                              ? "text-orange-700"
+                              : isInterest
+                                ? "text-teal-700"
+                                : isPositive
+                                  ? "text-emerald-700"
+                                  : "text-rose-600"
                         )}
                       >
-                        {isPositive ? "+" : ""}
-                        {formatVND(entry.amount)}
+                        {isExpense
+                          ? `-${formatVND(absAmount)}`
+                          : isInterest
+                            ? `+${formatVND(absAmount)}`
+                            : `${entry.amount >= 0 ? "+" : ""}${formatVND(entry.amount)}`}
                       </p>
                     </div>
 
@@ -1535,7 +2007,7 @@ export function SimpleGoalView({
         </CardContent>
       </Card>
 
-      {/* Dialog: Ghi nhận đóng góp (3 bước + VietQR) */}
+      {/* Dialog: Ghi nhận đóng góp / Lãi tiết kiệm / Giải ngân */}
       <Dialog
         open={contributeOpen}
         onOpenChange={(nextOpen) => {
@@ -1547,32 +2019,74 @@ export function SimpleGoalView({
       >
         <DialogContent className="sm:max-w-lg max-h-[92vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-lg">Ghi nhận đóng góp</DialogTitle>
+            <DialogTitle className="text-lg">
+              {canConfirm ? "Ghi nhận giao dịch quỹ" : "Ghi nhận đóng góp"}
+            </DialogTitle>
             <DialogDescription>
-              Làm theo 3 bước đơn giản bên dưới để chuyển khoản và gửi xác nhận.
+              {recordMode === "CONTRIBUTION"
+                ? "Làm theo 3 bước đơn giản bên dưới để chuyển khoản và gửi xác nhận."
+                : recordMode === "INTEREST"
+                  ? "Cộng tiền lãi tiết kiệm ngân hàng vào quỹ (xác nhận ngay, không cộng vào thành tích cá nhân)."
+                  : "Ghi khoản chi / giải ngân ra khỏi quỹ kèm lý do và hóa đơn (xác nhận ngay)."}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 border border-border/70 p-2.5 text-[11px] leading-snug">
-            <div className="space-y-0.5">
-              <span className="font-bold text-primary block">Bước 1</span>
-              <span className="text-muted-foreground">
-                Quét QR chuyển tiền vào TK gia đình
-              </span>
+          {canConfirm && (
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/60 p-1">
+              {(
+                [
+                  { id: "CONTRIBUTION", label: "Đóng góp" },
+                  { id: "INTEREST", label: "Ghi lãi tiết kiệm" },
+                  { id: "EXPENSE", label: "Giải ngân / Chi" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setRecordMode(tab.id);
+                    setContributeError(null);
+                    submitKeyRef.current = null;
+                  }}
+                  className={cn(
+                    "h-9 rounded-lg text-xs font-bold transition-colors px-2",
+                    recordMode === tab.id
+                      ? tab.id === "INTEREST"
+                        ? "bg-teal-600 text-white shadow-xs"
+                        : tab.id === "EXPENSE"
+                          ? "bg-orange-600 text-white shadow-xs"
+                          : "bg-white text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            <div className="space-y-0.5">
-              <span className="font-bold text-primary block">Bước 2</span>
-              <span className="text-muted-foreground">
-                Tải ảnh biên lai chuyển khoản
-              </span>
+          )}
+
+          {recordMode === "CONTRIBUTION" && (
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted/40 border border-border/70 p-2.5 text-[11px] leading-snug">
+              <div className="space-y-0.5">
+                <span className="font-bold text-primary block">Bước 1</span>
+                <span className="text-muted-foreground">
+                  Quét QR chuyển tiền vào TK gia đình
+                </span>
+              </div>
+              <div className="space-y-0.5">
+                <span className="font-bold text-primary block">Bước 2</span>
+                <span className="text-muted-foreground">
+                  Tải ảnh biên lai chuyển khoản
+                </span>
+              </div>
+              <div className="space-y-0.5">
+                <span className="font-bold text-primary block">Bước 3</span>
+                <span className="text-muted-foreground">
+                  Bấm gửi chờ Trưởng quỹ xác nhận
+                </span>
+              </div>
             </div>
-            <div className="space-y-0.5">
-              <span className="font-bold text-primary block">Bước 3</span>
-              <span className="text-muted-foreground">
-                Bấm gửi chờ Trưởng quỹ xác nhận
-              </span>
-            </div>
-          </div>
+          )}
 
           <form onSubmit={handleSubmitContribution} className="space-y-4">
             {contributeError && (
@@ -1583,19 +2097,26 @@ export function SimpleGoalView({
 
             <div className="space-y-1.5">
               <Label htmlFor="c-amount" className="text-sm font-semibold">
-                Số tiền muốn đóng góp (VNĐ) *
+                {recordMode === "INTEREST"
+                  ? "Số tiền lãi nhận được (VNĐ) *"
+                  : recordMode === "EXPENSE"
+                    ? "Số tiền giải ngân / chi quỹ (VNĐ) *"
+                    : "Số tiền muốn đóng góp (VNĐ) *"}
               </Label>
               <MoneyInput
                 id="c-amount"
                 value={amount}
                 onChange={setAmount}
-                placeholder="3.500.000"
+                placeholder={
+                  recordMode === "INTEREST" ? "250.000" : "3.500.000"
+                }
                 preset="fund"
                 className="h-12 text-lg font-bold"
               />
             </div>
 
-            {hasBankAccount && vietQrUrl ? (
+            {recordMode === "CONTRIBUTION" &&
+              (hasBankAccount && vietQrUrl ? (
               <div className="rounded-2xl border border-primary/25 bg-emerald-50/50 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-primary flex items-center gap-1.5">
@@ -1709,12 +2230,16 @@ export function SimpleGoalView({
                   </Button>
                 )}
               </div>
-            )}
+            ))}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="c-date" className="text-sm font-semibold">
-                  Ngày chuyển khoản *
+                  {recordMode === "INTEREST"
+                    ? "Ngày nhận lãi *"
+                    : recordMode === "EXPENSE"
+                      ? "Ngày chi / giải ngân *"
+                      : "Ngày chuyển khoản *"}
                 </Label>
                 <Input
                   id="c-date"
@@ -1728,11 +2253,21 @@ export function SimpleGoalView({
 
               <div className="space-y-1.5">
                 <Label htmlFor="c-note" className="text-sm font-semibold">
-                  Ghi chú (không bắt buộc)
+                  {recordMode === "EXPENSE"
+                    ? "Lý do chi quỹ"
+                    : recordMode === "INTEREST"
+                      ? "Nguồn tiền lãi"
+                      : "Ghi chú (không bắt buộc)"}
                 </Label>
                 <Input
                   id="c-note"
-                  placeholder="VD: Đóng tiền tháng 12"
+                  placeholder={
+                    recordMode === "INTEREST"
+                      ? "VD: Lãi tiết kiệm tháng 12"
+                      : recordMode === "EXPENSE"
+                        ? "VD: Thanh toán tiền gạch móng"
+                        : "VD: Đóng tiền tháng 12"
+                  }
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   className="h-11"
@@ -1740,45 +2275,49 @@ export function SimpleGoalView({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="c-receipt" className="text-sm font-semibold">
-                Bước 2: Tải ảnh biên lai chuyển khoản
-              </Label>
-              <div className="flex items-center gap-2">
-                <label
-                  htmlFor="c-receipt"
-                  className="flex-1 h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-muted/30 px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer truncate"
-                >
-                  <Upload className="size-4 shrink-0" />
-                  <span className="truncate">
-                    {receiptFile ? receiptFile.name : "Chọn ảnh (tối đa 5 MB)"}
-                  </span>
-                </label>
-                <input
-                  ref={fileInputRef}
-                  id="c-receipt"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
-                  onChange={handleFileChange}
-                  className="sr-only"
-                />
-                {receiptFile && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => {
-                      setReceiptFile(null);
-                      if (fileInputRef.current) {
-                        fileInputRef.current.value = "";
-                      }
-                    }}
+            {recordMode !== "INTEREST" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="c-receipt" className="text-sm font-semibold">
+                  {recordMode === "EXPENSE"
+                    ? "Ảnh hóa đơn / chứng từ (không bắt buộc)"
+                    : "Bước 2: Tải ảnh biên lai chuyển khoản"}
+                </Label>
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="c-receipt"
+                    className="flex-1 h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-muted/30 px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground cursor-pointer truncate"
                   >
-                    <X className="size-4" />
-                  </Button>
-                )}
+                    <Upload className="size-4 shrink-0" />
+                    <span className="truncate">
+                      {receiptFile ? receiptFile.name : "Chọn ảnh (tối đa 5 MB)"}
+                    </span>
+                  </label>
+                  <input
+                    ref={fileInputRef}
+                    id="c-receipt"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
+                    onChange={handleFileChange}
+                    className="sr-only"
+                  />
+                  {receiptFile && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => {
+                        setReceiptFile(null);
+                        if (fileInputRef.current) {
+                          fileInputRef.current.value = "";
+                        }
+                      }}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <DialogFooter>
               <Button
@@ -1793,19 +2332,169 @@ export function SimpleGoalView({
               <Button
                 type="submit"
                 disabled={submitting || amount < 1000}
-                className="h-11 px-6 text-base font-bold"
+                className={cn(
+                  "h-11 px-6 text-base font-bold",
+                  recordMode === "INTEREST" &&
+                    "bg-teal-600 hover:bg-teal-700 text-white",
+                  recordMode === "EXPENSE" &&
+                    "bg-orange-600 hover:bg-orange-700 text-white"
+                )}
               >
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    Đang gửi...
+                    Đang lưu...
                   </>
+                ) : recordMode === "INTEREST" ? (
+                  "Ghi nhận tiền lãi"
+                ) : recordMode === "EXPENSE" ? (
+                  "Ghi nhận giải ngân"
                 ) : (
                   "Bước 3: Gửi đóng góp"
                 )}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Thêm / Sửa cột mốc hành trình */}
+      <Dialog
+        open={milestoneDialogOpen}
+        onOpenChange={setMilestoneDialogOpen}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg">
+              {editingMilestoneId ? "Sửa cột mốc hành trình" : "Thêm cột mốc mới"}
+            </DialogTitle>
+            <DialogDescription>
+              Đặt các chặng nhỏ để cả nhà nhìn rõ từng bước tiến gần ước mơ.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveMilestone} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="ms-title" className="text-sm font-semibold">
+                Tên cột mốc *
+              </Label>
+              <Input
+                id="ms-title"
+                required
+                placeholder="VD: Đủ tiền móng"
+                value={milestoneTitle}
+                onChange={(e) => setMilestoneTitle(e.target.value)}
+                className="h-11"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ms-target" className="text-sm font-semibold">
+                Số tiền cần đạt (VNĐ) *
+              </Label>
+              <MoneyInput
+                id="ms-target"
+                value={milestoneTarget}
+                onChange={setMilestoneTarget}
+                placeholder="275.000.000"
+                preset="goal"
+                className="h-11 font-bold"
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMilestoneDialogOpen(false)}
+                disabled={savingMilestone}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  savingMilestone ||
+                  milestoneTitle.trim().length < 2 ||
+                  milestoneTarget < 100_000
+                }
+                className="font-bold"
+              >
+                {savingMilestone ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Đang lưu...
+                  </>
+                ) : (
+                  "Lưu cột mốc"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Lịch nhắc đóng quỹ hằng tháng (.ics) */}
+      <Dialog open={reminderOpen} onOpenChange={setReminderOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Nhắc lịch hằng tháng</DialogTitle>
+            <DialogDescription>
+              Tải tệp lịch chuẩn (.ics) để thêm nhắc hẹn lặp hằng tháng thẳng
+              vào lịch iPhone, Android hoặc Google Calendar.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="rem-day" className="text-sm font-semibold">
+                Chọn ngày nhắc mỗi tháng (từ ngày 1 đến 28)
+              </Label>
+              <select
+                id="rem-day"
+                value={reminderDay}
+                onChange={(e) => setReminderDay(Number(e.target.value))}
+                className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm font-semibold"
+              >
+                {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
+                  <option key={day} value={day}>
+                    Ngày {day} hằng tháng
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                size="lg"
+                onClick={handleDownloadIcs}
+                className="h-11 font-bold"
+              >
+                <Download className="size-4" />
+                Tải file nhắc lịch (.ics)
+              </Button>
+
+              {canConfirm && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingReminderDay}
+                  onClick={handleSaveReminderDay}
+                  className="h-10 font-semibold"
+                >
+                  {savingReminderDay ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Đang lưu...
+                    </>
+                  ) : (
+                    `Lưu ngày ${reminderDay} làm mặc định của quỹ`
+                  )}
+                </Button>
+              )}
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

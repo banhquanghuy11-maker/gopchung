@@ -9,7 +9,8 @@ import {
   type SimpleMemberCardData,
 } from "@/components/goals/simple-goal-view";
 import {
-  computeVerifiedBalance,
+  computeGoalFinancials,
+  computeMonthlyGrowthAndForecast,
   computeVerifiedByMember,
   getActiveCommitmentForMonth,
   toMonthYear,
@@ -18,6 +19,7 @@ import {
   type ContributionPhaseRow,
   type EntryReactionRow,
   type GoalMemberRole,
+  type GoalMilestoneRow,
   type GoalRow,
   type LedgerEntryRow,
   type ProfileRow,
@@ -84,11 +86,12 @@ async function GoalDetailContent({
     { data: memberData },
     { data: phaseData },
     { data: ledgerData },
+    { data: milestoneData },
   ] = await Promise.all([
     supabase
       .from("goals")
       .select(
-        "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name, category, cover_image"
+        "id, name, description, target_amount, inflation_rate, expected_yield_rate, start_date, invite_code, status, created_by, bank_bin, bank_name, bank_account_no, bank_account_name, category, cover_image, reminder_day"
       )
       .eq("id", goalId)
       .maybeSingle(),
@@ -106,10 +109,16 @@ async function GoalDetailContent({
     supabase
       .from("ledger_entries")
       .select(
-        "id, goal_id, user_id, amount, type, status, receipt_url, note, transaction_date, reference_entry_id, idempotency_key, verified_by, verified_at"
+        "id, goal_id, user_id, amount, type, entry_type, status, receipt_url, note, transaction_date, reference_entry_id, idempotency_key, verified_by, verified_at"
       )
       .eq("goal_id", goalId)
       .order("transaction_date", { ascending: false }),
+    supabase
+      .from("goal_milestones")
+      .select("id, goal_id, title, target_amount, sort_order")
+      .eq("goal_id", goalId)
+      .order("sort_order", { ascending: true })
+      .order("target_amount", { ascending: true }),
   ]);
 
   if (!goalData) {
@@ -123,6 +132,13 @@ async function GoalDetailContent({
     ...e,
     amount: Number(e.amount),
   }));
+  const milestones = ((milestoneData ?? []) as GoalMilestoneRow[])
+    .map((m) => ({
+      ...m,
+      target_amount: Number(m.target_amount),
+      sort_order: Number(m.sort_order ?? 0),
+    }))
+    .sort((a, b) => a.target_amount - b.target_amount);
 
   const userIds = Array.from(
     new Set([
@@ -180,8 +196,15 @@ async function GoalDetailContent({
     memberAvatars[uid] = p?.avatar_url ?? (uid === user.id ? mySyncedAvatar : null);
   }
 
-  const verifiedBalance = computeVerifiedBalance(entries);
+  const financials = computeGoalFinancials(entries);
+  const verifiedBalance = financials.currentBalance;
   const verifiedByMember = computeVerifiedByMember(entries);
+  const monthlyForecast = computeMonthlyGrowthAndForecast(
+    entries,
+    Number(goal.target_amount),
+    verifiedBalance,
+    new Date()
+  );
   const currentMonthYear = toMonthYear(new Date());
 
   const members: SimpleMemberCardData[] = rawMembers
@@ -255,6 +278,9 @@ async function GoalDetailContent({
           currentUserName={displayName}
           currentUserRole={currentUserRole}
           verifiedBalance={verifiedBalance}
+          financials={financials}
+          milestones={milestones}
+          monthlyForecast={monthlyForecast}
           entries={entries}
           members={members}
           memberNames={memberNames}

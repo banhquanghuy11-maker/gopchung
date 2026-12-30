@@ -213,6 +213,54 @@ export const reviewLedgerEntrySchema = z.object({
   decision: z.enum(["VERIFIED", "REJECTED"]),
 });
 
+export const recordSpecialEntrySchema = z.object({
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  entryType: z.enum(["INTEREST", "EXPENSE"]),
+  amount: z
+    .number()
+    .int("Số tiền phải là số nguyên VND.")
+    .min(1_000, "Số tiền tối thiểu là 1.000 ₫.")
+    .max(100_000_000_000, "Số tiền vượt giới hạn hỗ trợ."),
+  transactionDate: z
+    .string()
+    .regex(isoDateRegex, "Ngày giao dịch không đúng định dạng YYYY-MM-DD."),
+  note: z.string().trim().max(300, "Ghi chú tối đa 300 ký tự.").optional(),
+  receiptPath: z.string().trim().max(300).nullable().optional(),
+  idempotencyKey: z
+    .string()
+    .regex(uuidRegex, "Khóa chống gửi trùng không hợp lệ."),
+});
+
+export const saveMilestoneSchema = z.object({
+  id: z.string().regex(uuidRegex).optional(),
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  title: z
+    .string()
+    .trim()
+    .min(2, "Vui lòng nhập tên cột mốc (tối thiểu 2 ký tự).")
+    .max(80, "Tên cột mốc tối đa 80 ký tự."),
+  targetAmount: z
+    .number()
+    .int("Số tiền cột mốc phải là số nguyên VND.")
+    .min(100_000, "Cột mốc tối thiểu là 100.000 ₫.")
+    .max(500_000_000_000, "Số tiền cột mốc quá lớn."),
+  sortOrder: z.number().int().min(0).max(100).optional(),
+});
+
+export const deleteMilestoneSchema = z.object({
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  milestoneId: z.string().regex(uuidRegex, "Mã cột mốc không hợp lệ."),
+});
+
+export const updateReminderDaySchema = z.object({
+  goalId: z.string().regex(uuidRegex, "Mã quỹ không hợp lệ."),
+  reminderDay: z
+    .number()
+    .int("Ngày nhắc phải là số nguyên.")
+    .min(1, "Ngày nhắc từ ngày 1 đến 28.")
+    .max(28, "Ngày nhắc từ ngày 1 đến 28."),
+});
+
 export const savePhaseSchema = z
   .object({
     id: z.string().regex(uuidRegex).optional(),

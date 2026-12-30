@@ -1,8 +1,180 @@
 import type {
   ContributionPhaseRow,
+  EntryType,
   LedgerEntryRow,
 } from "@/types/database";
 import type { GoalMember } from "./simulateGoal";
+
+export function resolveEntryType(
+  entry: Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
+): EntryType {
+  if (
+    entry.entry_type === "CONTRIBUTION" ||
+    entry.entry_type === "INTEREST" ||
+    entry.entry_type === "EXPENSE"
+  ) {
+    return entry.entry_type;
+  }
+  if (entry.type === "INTEREST") {
+    return "INTEREST";
+  }
+  if (entry.type === "WITHDRAWAL") {
+    return "EXPENSE";
+  }
+  return "CONTRIBUTION";
+}
+
+export interface GoalFinancialSummary {
+  totalContribution: number;
+  totalInterest: number;
+  totalExpense: number;
+  currentBalance: number;
+}
+
+/**
+ * Tính toán tài chính lõi của quỹ (chỉ tính các bản ghi VERIFIED):
+ * currentBalance = Tổng CONTRIBUTION + Tổng INTEREST - Tổng EXPENSE
+ * Dùng Math.abs cho INTEREST và EXPENSE để an toàn với cả dữ liệu cũ (WITHDRAWAL lưu âm).
+ */
+export function computeGoalFinancials(
+  entries: Array<
+    Pick<LedgerEntryRow, "amount" | "status"> &
+      Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
+  >
+): GoalFinancialSummary {
+  let totalContribution = 0;
+  let totalInterest = 0;
+  let totalExpense = 0;
+
+  for (const entry of entries) {
+    if (entry.status !== "VERIFIED") {
+      continue;
+    }
+    const rawAmount = Math.round(Number(entry.amount) || 0);
+    const kind = resolveEntryType(entry);
+
+    if (kind === "INTEREST") {
+      totalInterest += Math.abs(rawAmount);
+    } else if (kind === "EXPENSE") {
+      totalExpense += Math.abs(rawAmount);
+    } else {
+      totalContribution += rawAmount;
+    }
+  }
+
+  return {
+    totalContribution,
+    totalInterest,
+    totalExpense,
+    currentBalance: totalContribution + totalInterest - totalExpense,
+  };
+}
+
+export interface MonthlyGrowthPoint {
+  monthKey: string; // YYYY-MM
+  label: string; // T12
+  contribution: number;
+  interest: number;
+  total: number;
+}
+
+export interface MonthlyGrowthForecast {
+  months: MonthlyGrowthPoint[];
+  avgMonthlyPace: number;
+  monthsToTarget: number | null;
+  projectedMonthLabel: string | null;
+}
+
+/**
+ * Dựng dữ liệu tăng trưởng thực (CONTRIBUTION + INTEREST) của 6 tháng gần nhất
+ * và dự báo thông minh dựa trên trung bình tối đa 3 tháng gần nhất có đóng góp.
+ */
+export function computeMonthlyGrowthAndForecast(
+  entries: Array<
+    Pick<LedgerEntryRow, "amount" | "status" | "transaction_date"> &
+      Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
+  >,
+  targetAmount: number,
+  currentBalance: number,
+  now: Date
+): MonthlyGrowthForecast {
+  const byMonth = new Map<string, { contribution: number; interest: number }>();
+
+  for (const entry of entries) {
+    if (entry.status !== "VERIFIED") {
+      continue;
+    }
+    const kind = resolveEntryType(entry);
+    if (kind === "EXPENSE") {
+      continue;
+    }
+    const monthKey = String(entry.transaction_date).slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+      continue;
+    }
+    const rawAmount = Math.round(Number(entry.amount) || 0);
+    const bucket = byMonth.get(monthKey) ?? { contribution: 0, interest: 0 };
+    if (kind === "INTEREST") {
+      bucket.interest += Math.abs(rawAmount);
+    } else if (rawAmount > 0) {
+      bucket.contribution += rawAmount;
+    }
+    byMonth.set(monthKey, bucket);
+  }
+
+  const months: MonthlyGrowthPoint[] = [];
+  for (let offset = 5; offset >= 0; offset--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const monthKey = toMonthYear(d);
+    const bucket = byMonth.get(monthKey) ?? { contribution: 0, interest: 0 };
+    months.push({
+      monthKey,
+      label: `T${d.getMonth() + 1}`,
+      contribution: bucket.contribution,
+      interest: bucket.interest,
+      total: bucket.contribution + bucket.interest,
+    });
+  }
+
+  // Lấy tối đa 3 tháng gần nhất có khoản CONTRIBUTION > 0 để dự báo tốc độ góp
+  const activeContributionMonths = Array.from(byMonth.entries())
+    .filter(([, b]) => b.contribution > 0)
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 3);
+
+  const avgMonthlyPace =
+    activeContributionMonths.length > 0
+      ? Math.round(
+          activeContributionMonths.reduce(
+            (sum, [, b]) => sum + b.contribution,
+            0
+          ) / activeContributionMonths.length
+        )
+      : 0;
+
+  const remaining = Math.max(0, Math.round(targetAmount) - Math.round(currentBalance));
+  let monthsToTarget: number | null = null;
+  let projectedMonthLabel: string | null = null;
+
+  if (remaining === 0) {
+    monthsToTarget = 0;
+  } else if (avgMonthlyPace > 0) {
+    monthsToTarget = Math.ceil(remaining / avgMonthlyPace);
+    const targetDate = new Date(
+      now.getFullYear(),
+      now.getMonth() + monthsToTarget,
+      1
+    );
+    projectedMonthLabel = `Tháng ${String(targetDate.getMonth() + 1).padStart(2, "0")}/${targetDate.getFullYear()}`;
+  }
+
+  return {
+    months,
+    avgMonthlyPace,
+    monthsToTarget,
+    projectedMonthLabel,
+  };
+}
 
 /**
  * Chuyển chuỗi ngày YYYY-MM-DD sang số thứ tự tháng (0-indexed) để tính hiệu tháng chính xác.
@@ -63,29 +235,33 @@ export function getActiveCommitmentForMonth(
 }
 
 /**
- * Tính số dư thực tế của quỹ = tổng `amount` các bản ghi VERIFIED.
+ * Tính số dư thực tế của quỹ = CONTRIBUTION + INTEREST - EXPENSE (chỉ bản ghi VERIFIED).
  */
 export function computeVerifiedBalance(
-  entries: Array<Pick<LedgerEntryRow, "amount" | "status">>
+  entries: Array<
+    Pick<LedgerEntryRow, "amount" | "status"> &
+      Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
+  >
 ): number {
-  let sum = 0;
-  for (const entry of entries) {
-    if (entry.status === "VERIFIED") {
-      sum += Math.round(Number(entry.amount) || 0);
-    }
-  }
-  return sum;
+  return computeGoalFinancials(entries).currentBalance;
 }
 
 /**
- * Tính tổng tiền đã duyệt (VERIFIED) theo từng user_id.
+ * Tính tổng tiền đã đóng góp (chỉ CONTRIBUTION đã VERIFIED) theo từng user_id.
+ * Không cộng tiền lãi hay trừ chi quỹ vào thành tích cá nhân.
  */
 export function computeVerifiedByMember(
-  entries: Array<Pick<LedgerEntryRow, "user_id" | "amount" | "status">>
+  entries: Array<
+    Pick<LedgerEntryRow, "user_id" | "amount" | "status"> &
+      Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
+  >
 ): Record<string, number> {
   const totals: Record<string, number> = {};
   for (const entry of entries) {
     if (entry.status !== "VERIFIED") {
+      continue;
+    }
+    if (resolveEntryType(entry) !== "CONTRIBUTION") {
       continue;
     }
     const current = totals[entry.user_id] ?? 0;

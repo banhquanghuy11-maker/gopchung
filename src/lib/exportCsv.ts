@@ -1,5 +1,10 @@
 import { formatDateVN } from "@/lib/format";
-import type { LedgerEntryRow, LedgerEntryStatus } from "@/types/database";
+import { computeGoalFinancials, resolveEntryType } from "@/lib/finance/goalHelpers";
+import {
+  ENTRY_TYPE_LABELS,
+  type LedgerEntryRow,
+  type LedgerEntryStatus,
+} from "@/types/database";
 
 const CSV_STATUS_LABELS: Record<LedgerEntryStatus, string> = {
   PENDING: "Chờ xác nhận",
@@ -61,31 +66,33 @@ export function buildLedgerCsv(
     Pick<
       LedgerEntryRow,
       "transaction_date" | "user_id" | "amount" | "status" | "note"
-    >
+    > &
+      Partial<Pick<LedgerEntryRow, "entry_type" | "type">>
   >,
   memberNames: Record<string, string>
 ): string {
   const headers = [
     "Ngày đóng góp",
     "Thành viên",
+    "Loại giao dịch",
     "Số tiền (VNĐ)",
     "Trạng thái",
     "Ghi chú",
   ];
 
   const lines: string[] = [headers.map(escapeCsvCell).join(",")];
-  let totalVerified = 0;
+  const { currentBalance } = computeGoalFinancials(entries);
 
   for (const entry of entries) {
-    const amount = Math.round(Number(entry.amount) || 0);
-    if (entry.status === "VERIFIED") {
-      totalVerified += amount;
-    }
+    const kind = resolveEntryType(entry);
+    const rawAmount = Math.round(Number(entry.amount) || 0);
+    const signedAmount = kind === "EXPENSE" ? -Math.abs(rawAmount) : rawAmount;
 
     const row = [
       formatDateVN(String(entry.transaction_date).slice(0, 10)),
       memberNames[entry.user_id] ?? "Thành viên",
-      amount,
+      ENTRY_TYPE_LABELS[kind],
+      signedAmount,
       CSV_STATUS_LABELS[entry.status] ?? entry.status,
       entry.note ?? "",
     ];
@@ -93,7 +100,7 @@ export function buildLedgerCsv(
   }
 
   lines.push(
-    ["Tổng cộng đã xác nhận", "", totalVerified, "Đã xác nhận", ""]
+    ["Tổng cộng đã xác nhận", "", "", currentBalance, "Đã xác nhận", ""]
       .map(escapeCsvCell)
       .join(",")
   );

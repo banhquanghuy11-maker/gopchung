@@ -1,6 +1,7 @@
 export type GoalMemberRole = "OWNER" | "TREASURER" | "MEMBER" | "VIEWER";
 export type GoalStatus = "ACTIVE" | "COMPLETED" | "ARCHIVED";
 export type LedgerEntryType = "DEPOSIT" | "INTEREST" | "WITHDRAWAL" | "ADJUSTMENT";
+export type EntryType = "CONTRIBUTION" | "INTEREST" | "EXPENSE";
 export type LedgerEntryStatus = "PENDING" | "VERIFIED" | "REJECTED";
 export type ExpenseCategory = "Ăn uống" | "Di chuyển" | "Sinh hoạt" | "Khác";
 export type ReactionEmoji = "heart" | "clap" | "fire";
@@ -37,6 +38,27 @@ export interface GoalRow {
   bank_account_name: string | null;
   category: string;
   cover_image: string;
+  reminder_day?: number | null;
+}
+
+export interface GoalMilestoneRow {
+  id: string;
+  goal_id: string;
+  title: string;
+  target_amount: number;
+  sort_order: number;
+}
+
+export interface NotificationRow {
+  id: string;
+  user_id: string;
+  goal_id: string | null;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
 }
 
 export interface GoalPreviewRow {
@@ -71,6 +93,7 @@ export interface LedgerEntryRow {
   user_id: string;
   amount: number;
   type: LedgerEntryType;
+  entry_type?: EntryType | null;
   status: LedgerEntryStatus;
   receipt_url: string | null;
   note: string | null;
@@ -120,6 +143,12 @@ export const LEDGER_TYPE_LABELS: Record<LedgerEntryType, string> = {
   INTEREST: "Tiền lãi",
   WITHDRAWAL: "Rút tiền",
   ADJUSTMENT: "Điều chỉnh",
+};
+
+export const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
+  CONTRIBUTION: "Đóng góp",
+  INTEREST: "Lãi tiết kiệm",
+  EXPENSE: "Giải ngân",
 };
 
 export const LEDGER_STATUS_LABELS: Record<LedgerEntryStatus, string> = {

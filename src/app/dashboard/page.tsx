@@ -101,7 +101,7 @@ async function DashboardContent() {
           .order("start_date", { ascending: false }),
         supabase
           .from("ledger_entries")
-          .select("goal_id, amount, status")
+          .select("goal_id, amount, status, entry_type, type")
           .in("goal_id", goalIds),
       ]);
 
@@ -114,11 +114,16 @@ async function DashboardContent() {
     if (!lError && ledgerData) {
       const grouped = new Map<
         string,
-        Array<Pick<LedgerEntryRow, "amount" | "status">>
+        Array<Pick<LedgerEntryRow, "amount" | "status" | "entry_type" | "type">>
       >();
       for (const entry of ledgerData) {
         const list = grouped.get(entry.goal_id) ?? [];
-        list.push({ amount: Number(entry.amount), status: entry.status });
+        list.push({
+          amount: Number(entry.amount),
+          status: entry.status,
+          entry_type: entry.entry_type,
+          type: entry.type,
+        });
         grouped.set(entry.goal_id, list);
 
         if (entry.status === "PENDING") {

@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/auth/actions";
 import { UserAvatar } from "@/components/UserAvatar";
+import { NotificationBell } from "@/components/NotificationBell";
 import { cn } from "@/lib/utils";
 
 interface AppNavProps {
@@ -78,6 +79,8 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBell userId={userId} />
+
             <Link
               href="/profile"
               title="Tài khoản của tôi"
