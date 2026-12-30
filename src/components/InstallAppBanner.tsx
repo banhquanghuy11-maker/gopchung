@@ -30,9 +30,9 @@ export function InstallAppBanner({
     <div
       role="region"
       aria-label="Nhắc cài đặt ứng dụng CoNest"
-      className="fixed bottom-[72px] md:bottom-4 inset-x-3 md:left-auto md:right-4 md:max-w-sm z-40"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 inset-x-3 md:left-auto md:right-4 md:max-w-sm z-40"
     >
-      <div className="rounded-2xl border border-primary/25 dark:border-emerald-800/80 bg-card/95 backdrop-blur-md shadow-xl p-3 flex items-center gap-3">
+      <div className="rounded-2xl border border-primary/25 dark:border-emerald-800/80 bg-card/95 backdrop-blur-md shadow-xl p-3 flex items-center gap-2.5 sm:gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
           <Smartphone className="size-5" />
         </span>
@@ -56,7 +56,7 @@ export function InstallAppBanner({
           type="button"
           size="sm"
           onClick={handlePrimaryClick}
-          className="h-8 rounded-xl px-3 text-xs font-bold shrink-0"
+          className="h-9 sm:h-8 rounded-xl px-3 text-xs font-bold shrink-0"
         >
           {!isInApp && pwa.canPromptInstall ? (
             <>
@@ -73,7 +73,7 @@ export function InstallAppBanner({
           onClick={pwa.dismissInstallFor3Days}
           aria-label="Ẩn thông báo cài app trong 3 ngày"
           title="Để sau (3 ngày)"
-          className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          className="flex size-9 sm:size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         >
           <X className="size-4" />
         </button>

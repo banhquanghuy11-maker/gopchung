@@ -89,7 +89,7 @@ export default function JoinGoalPage({
   params: Promise<{ code: string }>;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
       <header className="border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <BrandLogo />

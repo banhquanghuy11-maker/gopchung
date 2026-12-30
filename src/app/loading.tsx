@@ -1,6 +1,6 @@
 export default function Loading() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4">
+    <div className="min-h-dvh flex flex-col items-center justify-center bg-background px-4">
       <div className="flex flex-col items-center gap-4">
         <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/25 animate-pulse">
           <svg

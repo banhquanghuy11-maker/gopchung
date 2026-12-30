@@ -65,7 +65,7 @@ export function HomeDreamExperience({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {DREAM_PRESETS.map((dream) => {
             const active = selectedDream === dream.id;
             return (
@@ -80,7 +80,7 @@ export function HomeDreamExperience({
                     : "border-transparent"
                 )}
               >
-                <div className="relative aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-200 to-slate-300">
+                <div className="relative aspect-[16/10] sm:aspect-video w-full overflow-hidden bg-gradient-to-br from-slate-200 to-slate-300">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={dream.coverImage}
@@ -89,19 +89,19 @@ export function HomeDreamExperience({
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
                   {active && (
-                    <span className="absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                    <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                       <Check className="size-3.5" />
                     </span>
                   )}
-                  <span className="absolute bottom-2 left-3 rounded-full bg-black/45 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                  <span className="absolute bottom-1.5 left-2 sm:bottom-2 sm:left-3 rounded-full bg-black/50 backdrop-blur-xs px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-white tabular-nums">
                     Gợi ý {formatCompactVND(dream.suggestedAmount)}
                   </span>
                 </div>
-                <div className="p-3.5 space-y-1">
-                  <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors">
+                <div className="p-2.5 sm:p-3.5 space-y-0.5 sm:space-y-1">
+                  <p className="font-bold text-xs sm:text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
                     {dream.label}
                   </p>
-                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                  <p className="text-[11px] sm:text-xs text-muted-foreground leading-relaxed line-clamp-2">
                     {dream.tagline}
                   </p>
                 </div>
@@ -215,7 +215,7 @@ export function HomeDreamExperience({
                     type="button"
                     onClick={() => setTotalMonthly(chip.value)}
                     className={cn(
-                      "h-8 rounded-full border px-3.5 text-sm font-medium transition-colors",
+                      "h-10 sm:h-8 rounded-full border px-4 sm:px-3.5 text-sm font-medium transition-colors",
                       totalMonthly === chip.value
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-accent-foreground"

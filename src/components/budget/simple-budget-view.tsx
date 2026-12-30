@@ -165,7 +165,7 @@ export function SimpleBudgetView({
     <div className="space-y-5">
       {/* Thẻ nổi bật nhất: Hôm nay bạn được tiêu */}
       <Card className={cn("rounded-2xl border-0 ring-1 shadow-sm", heroTone.card)}>
-        <CardContent className="p-6 text-center space-y-2">
+        <CardContent className="p-5 sm:p-6 text-center space-y-2">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             <Lock className="size-3" />
             Chỉ mình bạn thấy thông tin này
@@ -176,7 +176,7 @@ export function SimpleBudgetView({
           </p>
           <p
             className={cn(
-              "text-4xl sm:text-5xl font-bold tracking-tight tabular-nums",
+              "text-3xl sm:text-5xl font-bold tracking-tight tabular-nums break-words",
               heroTone.text
             )}
           >
@@ -286,7 +286,7 @@ export function SimpleBudgetView({
               <Button
                 type="submit"
                 disabled={saving}
-                className="h-11 px-6 text-sm font-bold rounded-xl"
+                className="w-full sm:w-auto h-11 px-6 text-sm font-bold rounded-xl"
               >
                 {saving ? (
                   <>
@@ -341,7 +341,7 @@ export function SimpleBudgetView({
                 <Button
                   type="submit"
                   disabled={addingExp || expAmount < 1000}
-                  className="h-11 px-6 text-sm font-bold rounded-xl shrink-0"
+                  className="w-full sm:w-auto h-11 px-6 text-sm font-bold rounded-xl shrink-0"
                 >
                   {addingExp ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -392,7 +392,7 @@ export function SimpleBudgetView({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-xs"
+                        size="icon-sm"
                         aria-label="Xóa khoản chi"
                         disabled={deletingId === item.id}
                         onClick={() => handleDelete(item.id)}

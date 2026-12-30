@@ -131,7 +131,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: SOFTWARE_JSON_LD }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-background text-foreground font-sans overflow-x-hidden transition-colors duration-200">
+      <body className="min-h-full flex flex-col bg-background text-foreground font-sans overflow-x-clip transition-colors duration-200">
         <ThemeProvider>
           <PrivacyProvider>
             <ToastProvider>

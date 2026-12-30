@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 
 function DashboardSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
       <div className="h-16 border-b border-border bg-white/80 dark:bg-slate-900/80" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 space-y-6 animate-pulse">
         <div className="space-y-3">
@@ -210,10 +210,10 @@ async function DashboardContent() {
   }));
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
       <AppNav userId={user.id} displayName={displayName} avatarUrl={avatarUrl} />
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-6">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10 space-y-6">
         <section className="space-y-4">
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
@@ -225,7 +225,7 @@ async function DashboardContent() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 max-w-xl">
             <CreateGoalDialog fullWidth />
             <JoinGoalDialog fullWidth />
           </div>

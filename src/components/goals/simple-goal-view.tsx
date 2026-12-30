@@ -19,6 +19,7 @@ import {
   Link2,
   Loader2,
   LogOut,
+  MoreHorizontal,
   Pencil,
   Plus,
   QrCode,
@@ -264,6 +265,12 @@ export function SimpleGoalView({
     (sum, m) => sum + Math.max(0, m.verifiedTotal),
     0
   );
+
+  // Mobile navigation tabs (Tổng quan / Lịch sử / Thành viên) & Bottom Sheet thao tác phụ
+  const [mobileTab, setMobileTab] = React.useState<
+    "overview" | "history" | "members"
+  >("overview");
+  const [moreSheetOpen, setMoreSheetOpen] = React.useState(false);
 
   // Dialog ghi nhận giao dịch (3 tab cho OWNER/TREASURER: Đóng góp / Lãi tiết kiệm / Giải ngân)
   const [contributeOpen, setContributeOpen] = React.useState(false);
@@ -1248,11 +1255,11 @@ export function SimpleGoalView({
               size="sm"
               variant="secondary"
               onClick={openSettingsDialog}
-              className="h-9 rounded-full bg-white/92 hover:bg-white text-slate-900 font-semibold shadow-sm px-3"
+              className="hidden sm:inline-flex h-9 rounded-full bg-white/92 hover:bg-white text-slate-900 font-semibold shadow-sm px-3"
               aria-label="Cài đặt quỹ"
             >
               <Settings className="size-4" />
-              <span className="hidden sm:inline">Cài đặt quỹ</span>
+              <span>Cài đặt quỹ</span>
             </Button>
           </div>
 
@@ -1333,7 +1340,7 @@ export function SimpleGoalView({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="hidden sm:flex flex-wrap items-center gap-2 shrink-0">
               <Button
                 type="button"
                 variant="outline"
@@ -1362,7 +1369,48 @@ export function SimpleGoalView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Mobile: 1 nút chính + nút ••• mở Bottom Sheet */}
+          <div className="flex sm:hidden items-center gap-2.5">
+            {canRecord ? (
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => {
+                  setRecordMode("CONTRIBUTION");
+                  setContributeError(null);
+                  setQrError(false);
+                  setContributeOpen(true);
+                }}
+                className="flex-1 h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+              >
+                <Plus className="size-5" />
+                Ghi nhận đóng góp
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => setInviteOpen(true)}
+                className="flex-1 h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+              >
+                <UserPlus className="size-5" />
+                Mời người nhà
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-lg"
+              aria-label="Thao tác khác của quỹ"
+              onClick={() => setMoreSheetOpen(true)}
+              className="size-12 shrink-0 rounded-xl bg-card"
+            >
+              <MoreHorizontal className="size-5" />
+            </Button>
+          </div>
+
+          {/* Desktop: 2 nút chính cạnh nhau */}
+          <div className="hidden sm:grid sm:grid-cols-2 gap-3">
             {canRecord && (
               <Button
                 type="button"
@@ -1396,18 +1444,6 @@ export function SimpleGoalView({
         </CardContent>
       </Card>
 
-      <SavingsInsight
-        context="goal"
-        seed={goal.id}
-        goalName={goal.name}
-        category={goal.category}
-        progressPercent={progressPercent}
-        remainingAmount={Math.max(0, targetAmount - verifiedBalance)}
-        reminderDay={goal.reminder_day}
-        hasContributedThisMonth={hasContributedThisMonth}
-        streak={goalMonthlyStreak}
-      />
-
       {banner && (
         <div
           className={cn(
@@ -1435,6 +1471,64 @@ export function SimpleGoalView({
           </button>
         </div>
       )}
+
+      {/* Mobile: 3 tab chuyển gọn (Tổng quan / Lịch sử / Thành viên) */}
+      <div
+        role="tablist"
+        aria-label="Chuyển mục trong quỹ"
+        className="md:hidden grid grid-cols-3 gap-1 rounded-2xl border border-border/80 bg-muted/70 p-1"
+      >
+        {(
+          [
+            { id: "overview", label: "Tổng quan" },
+            { id: "history", label: "Lịch sử", badge: pendingCount },
+            { id: "members", label: `Thành viên (${members.length})` },
+          ] as const
+        ).map((tab) => {
+          const active = mobileTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMobileTab(tab.id)}
+              className={cn(
+                "min-h-[42px] rounded-xl px-2 py-2 text-xs font-bold transition-all flex items-center justify-center gap-1.5",
+                active
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span className="truncate">{tab.label}</span>
+              {"badge" in tab && tab.badge > 0 && (
+                <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-amber-950 tabular-nums">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* NHÓM TỔNG QUAN (Mobile chỉ hiện ở tab Tổng quan; Desktop luôn hiện) */}
+      <div
+        className={cn(
+          "space-y-5",
+          mobileTab !== "overview" && "hidden md:block"
+        )}
+      >
+      <SavingsInsight
+        context="goal"
+        seed={goal.id}
+        goalName={goal.name}
+        category={goal.category}
+        progressPercent={progressPercent}
+        remainingAmount={Math.max(0, targetAmount - verifiedBalance)}
+        reminderDay={goal.reminder_day}
+        hasContributedThisMonth={hasContributedThisMonth}
+        streak={goalMonthlyStreak}
+      />
 
       {/* THẺ GỌN: TÀI KHOẢN GIỮ QUỸ GIA ĐÌNH */}
       <Card className="rounded-2xl shadow-sm">
@@ -1636,9 +1730,15 @@ export function SimpleGoalView({
 
       {/* BIỂU ĐỒ TĂNG TRƯỞNG 6 THÁNG & DỰ BÁO THÔNG MINH */}
       <MonthlyChart forecast={monthlyForecast} />
+      </div>
 
       {/* PHẦN 2: THỐNG KÊ TỪNG THÀNH VIÊN */}
-      <section className="space-y-3">
+      <section
+        className={cn(
+          "space-y-3",
+          mobileTab !== "members" && "hidden md:block"
+        )}
+      >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
           <h2 className="text-lg sm:text-xl font-bold text-foreground">
             Từng người trong nhà ({members.length})
@@ -1807,7 +1907,13 @@ export function SimpleGoalView({
       </section>
 
       {/* PHẦN 3: LỊCH SỬ ĐÓNG GÓP CHUNG CỦA CẢ NHÀ */}
-      <Card id="history-section" className="rounded-2xl shadow-sm">
+      <Card
+        id="history-section"
+        className={cn(
+          "rounded-2xl shadow-sm",
+          mobileTab !== "history" && "hidden md:block"
+        )}
+      >
         <CardHeader className="pb-3 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <CardTitle className="text-lg sm:text-xl font-bold">
@@ -1843,14 +1949,14 @@ export function SimpleGoalView({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
             {statusPillOptions.map((pill) => (
               <button
                 key={pill.value}
                 type="button"
                 onClick={() => setStatusFilter(pill.value)}
                 className={cn(
-                  "h-9 rounded-full border px-4 text-xs sm:text-sm font-semibold transition-colors",
+                  "h-10 sm:h-9 shrink-0 rounded-full border px-4 text-xs sm:text-sm font-semibold transition-colors",
                   statusFilter === pill.value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-muted"
@@ -2089,6 +2195,107 @@ export function SimpleGoalView({
         </CardContent>
       </Card>
 
+      {/* Bottom Sheet: Thao tác khác trên Mobile (nút •••) */}
+      <Dialog open={moreSheetOpen} onOpenChange={setMoreSheetOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-lg">Thao tác khác</DialogTitle>
+            <DialogDescription>
+              Các tiện ích nhanh cho quỹ {goal.name}.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="divide-y divide-border/70 -mx-5 border-t border-border/70">
+            {canRecord && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreSheetOpen(false);
+                  setInviteOpen(true);
+                }}
+                className="w-full px-5 py-3.5 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/60 transition-colors"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <UserPlus className="size-4" />
+                </span>
+                <span className="text-sm font-semibold text-foreground">
+                  Mời người nhà vào quỹ
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMoreSheetOpen(false);
+                setSummaryOpen(true);
+              }}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/60 transition-colors"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <ImageIcon className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Tạo ảnh báo cáo tháng
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMoreSheetOpen(false);
+                setReminderDay(
+                  Math.max(1, Math.min(28, Number(goal.reminder_day) || 5))
+                );
+                setReminderOpen(true);
+              }}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/60 transition-colors"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <CalendarPlus className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Nhắc lịch hằng tháng
+              </span>
+            </button>
+
+            {filteredEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreSheetOpen(false);
+                  handleExportCsv();
+                }}
+                className="w-full px-5 py-3.5 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/60 transition-colors"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Download className="size-4" />
+                </span>
+                <span className="text-sm font-semibold text-foreground">
+                  Xuất lịch sử Excel (.csv)
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMoreSheetOpen(false);
+                openSettingsDialog();
+              }}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/60 transition-colors"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
+                <Settings className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Cài đặt quỹ
+              </span>
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Dialog: Ghi nhận đóng góp / Lãi tiết kiệm / Giải ngân */}
       <Dialog
         open={contributeOpen}
@@ -2099,7 +2306,7 @@ export function SimpleGoalView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-lg max-h-[92vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg sm:max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-lg">
               {canConfirm ? "Ghi nhận giao dịch quỹ" : "Ghi nhận đóng góp"}
@@ -2667,7 +2874,7 @@ export function SimpleGoalView({
 
       {/* Dialog: Cài đặt quỹ */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg sm:max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-lg">Cài đặt quỹ</DialogTitle>
             <DialogDescription>
@@ -3206,7 +3413,7 @@ export function SimpleGoalView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-lg max-h-[88vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg sm:max-h-[88vh] overflow-y-auto">
           {selectedMember && (
             <>
               <div className="flex flex-col items-center text-center space-y-2.5 pt-2">

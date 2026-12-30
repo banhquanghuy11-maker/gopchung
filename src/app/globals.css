@@ -121,14 +121,51 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* iOS Safe Area helpers */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pb-nav-safe {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Chống iOS Safari tự phóng to khi chạm vào ô nhập:
+ * Trên màn hình < 640px, mọi input/select/textarea tối thiểu 16px.
+ * (Đặt ngoài @layer để luôn thắng các utility text-xs/text-sm.)
+ */
+@media (max-width: 639.98px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Ẩn thanh cuộn ngang cho dải chip/segmented trên mobile mà vẫn cuộn được */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

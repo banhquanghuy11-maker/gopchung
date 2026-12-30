@@ -9,6 +9,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { PrivacyToggleButton } from "@/components/PrivacyProvider";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { HelpMenuButton } from "@/components/HelpMenuButton";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { SignOutButton } from "@/components/SignOutButton";
 import { cn } from "@/lib/utils";
 
@@ -18,11 +19,10 @@ interface AppNavProps {
   avatarUrl?: string | null;
 }
 
-const NAV_ITEMS = [
+const DESKTOP_NAV_ITEMS = [
   {
     href: "/dashboard",
     label: "Quỹ gia đình",
-    mobileLabel: "Quỹ",
     icon: Home,
     isActive: (pathname: string) =>
       pathname === "/dashboard" || pathname.startsWith("/goals/"),
@@ -30,7 +30,6 @@ const NAV_ITEMS = [
   {
     href: "/budget",
     label: "Chi tiêu của tôi",
-    mobileLabel: "Chi tiêu",
     icon: Wallet,
     isActive: (pathname: string) =>
       pathname === "/budget" || pathname.startsWith("/budget/"),
@@ -38,7 +37,6 @@ const NAV_ITEMS = [
   {
     href: "/",
     label: "Tính nhanh",
-    mobileLabel: "Tính nhanh",
     icon: Calculator,
     isActive: (pathname: string) => pathname === "/",
   },
@@ -50,15 +48,15 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-6">
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-md pt-safe">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-6 min-w-0">
             <BrandLogo href="/dashboard" />
             <nav
               className="hidden md:flex items-center gap-1"
               aria-label="Điều hướng chính"
             >
-              {NAV_ITEMS.map((item) => {
+              {DESKTOP_NAV_ITEMS.map((item) => {
                 const active = item.isActive(pathname);
                 const Icon = item.icon;
                 return (
@@ -80,17 +78,17 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2">
-            <HelpMenuButton />
-            <PrivacyToggleButton className="size-8 sm:size-9" />
-            <ThemeToggleButton className="size-8 sm:size-9" />
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <HelpMenuButton className="hidden md:inline-flex" />
+            <PrivacyToggleButton className="size-10 sm:size-9" />
+            <ThemeToggleButton className="size-10 sm:size-9" />
             <NotificationBell userId={userId} />
 
             <Link
               href="/profile"
               title="Tài khoản của tôi"
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border p-0.5 sm:p-1 sm:pr-3 text-sm font-semibold transition-colors",
+                "hidden md:inline-flex items-center gap-2 rounded-full border p-1 pr-3 text-sm font-semibold transition-colors",
                 isProfileActive
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border bg-card text-foreground hover:bg-muted/70"
@@ -102,49 +100,19 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
                 avatarUrl={avatarUrl}
                 size="sm"
               />
-              <span className="hidden sm:inline-block max-w-[120px] truncate">
+              <span className="max-w-[120px] truncate">
                 {displayName || "Tài khoản"}
               </span>
             </Link>
 
-            <SignOutButton />
+            <div className="hidden md:block">
+              <SignOutButton />
+            </div>
           </div>
         </div>
       </header>
 
-      <nav
-        aria-label="Điều hướng di động"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
-      >
-        <div className="grid grid-cols-3 h-16">
-          {NAV_ITEMS.map((item) => {
-            const active = item.isActive(pathname);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors",
-                  active
-                    ? "text-primary font-bold"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-7 w-14 items-center justify-center rounded-full transition-colors",
-                    active ? "bg-primary/12" : "bg-transparent"
-                  )}
-                >
-                  <Icon className="size-5" />
-                </span>
-                <span className="leading-none">{item.mobileLabel}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      <MobileBottomNav />
     </>
   );
 }

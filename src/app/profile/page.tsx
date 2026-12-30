@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 function ProfileSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
       <div className="h-16 border-b border-border bg-white/80 dark:bg-slate-900/80" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
         <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -184,14 +184,14 @@ async function ProfileContent() {
   const displayName = fullName || user.email || "Bạn";
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
       <AppNav
         userId={user.id}
         displayName={displayName}
         avatarUrl={syncedAvatarUrl}
       />
 
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-24 md:pb-10">
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
         <ProfileWorkspace
           userId={user.id}
           email={user.email ?? ""}

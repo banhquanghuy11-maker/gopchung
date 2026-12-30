@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-dvh flex flex-col bg-background">
       <header className="border-b border-border/80 bg-background/90">
         <div className="mx-auto flex h-16 max-w-4xl items-center px-4 sm:px-6">
           <BrandLogo />

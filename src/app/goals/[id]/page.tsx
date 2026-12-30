@@ -34,7 +34,7 @@ export const metadata: Metadata = {
 
 function GoalDetailSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-dvh flex flex-col bg-background">
       <div className="h-16 border-b border-border bg-card/80" />
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
         <div className="h-4 w-36 rounded-lg bg-muted" />
@@ -263,14 +263,14 @@ async function GoalDetailContent({
   const displayName = memberNames[user.id] ?? user.email ?? "Bạn";
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-dvh flex flex-col bg-background">
       <AppNav
         userId={user.id}
         displayName={displayName}
         avatarUrl={memberAvatars[user.id] ?? null}
       />
 
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-4">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10 space-y-4">
         <div className="space-y-2.5">
           <Link
             href="/dashboard"

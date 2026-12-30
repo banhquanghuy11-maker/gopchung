@@ -115,7 +115,7 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
             size="lg"
             className={
               fullWidth
-                ? "w-full h-12 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
+                ? "w-full h-12 px-3 sm:px-5 text-sm sm:text-base font-bold rounded-xl shadow-sm shadow-primary/25"
                 : "h-12 px-5 text-base font-bold rounded-xl shadow-sm shadow-primary/25"
             }
           />
@@ -125,7 +125,7 @@ export function CreateGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
         Tạo quỹ mới
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg sm:max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-lg">Tạo quỹ gia đình mới</DialogTitle>
           <DialogDescription>

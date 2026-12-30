@@ -59,7 +59,7 @@ export function PushPromptBanner({
     <div
       role="region"
       aria-label="Đề xuất bật thông báo đẩy"
-      className="fixed bottom-[72px] md:bottom-5 inset-x-3 md:left-auto md:right-5 md:max-w-sm z-40 animate-in fade-in slide-in-from-bottom-3 duration-300"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 inset-x-3 md:left-auto md:right-5 md:max-w-sm z-40 animate-in fade-in slide-in-from-bottom-3 duration-300"
     >
       <div className="relative rounded-2xl border border-emerald-200/90 dark:border-emerald-800/80 bg-card/95 backdrop-blur-md shadow-2xl p-4 space-y-3">
         <button
@@ -67,12 +67,12 @@ export function PushPromptBanner({
           onClick={onDismissFor3Days}
           aria-label="Đóng đề xuất thông báo"
           title="Để sau (3 ngày)"
-          className="absolute top-3 right-3 flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          className="absolute top-2.5 right-2.5 flex size-9 sm:size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         >
           <X className="size-4" />
         </button>
 
-        <div className="flex items-start gap-3 pr-6">
+        <div className="flex items-start gap-3 pr-8 sm:pr-6">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-primary">
             <BellRing className="size-5" />
           </span>

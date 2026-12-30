@@ -12,7 +12,7 @@ export default function ErrorPage({
   reset: () => void;
 }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background px-4 py-12">
+    <div className="min-h-dvh flex flex-col items-center justify-center bg-background px-4 py-12">
       <div className="max-w-md w-full text-center space-y-5">
         <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
           <AlertCircle className="size-8" />

@@ -145,11 +145,11 @@ export function DashboardGoalGrid({ items }: DashboardGoalGridProps) {
   return (
     <Tabs defaultValue="active" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <TabsList className="h-10 p-1">
-          <TabsTrigger value="active" className="px-4 text-sm font-semibold">
+        <TabsList className="h-11 sm:h-10 p-1 w-full sm:w-auto">
+          <TabsTrigger value="active" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
             Đang thực hiện ({activeItems.length})
           </TabsTrigger>
-          <TabsTrigger value="archived" className="px-4 text-sm font-semibold">
+          <TabsTrigger value="archived" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
             Đã lưu trữ ({archivedItems.length})
           </TabsTrigger>
         </TabsList>

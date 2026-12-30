@@ -5,8 +5,17 @@ import { Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/auth/actions";
 import { unsubscribeCurrentDevicePush } from "@/lib/pushClient";
+import { cn } from "@/lib/utils";
 
-export function SignOutButton() {
+interface SignOutButtonProps {
+  showLabel?: boolean;
+  className?: string;
+}
+
+export function SignOutButton({
+  showLabel = false,
+  className,
+}: SignOutButtonProps = {}) {
   const [signingOut, setSigningOut] = React.useState(false);
 
   const handleSignOut = async () => {
@@ -34,14 +43,17 @@ export function SignOutButton() {
       disabled={signingOut}
       onClick={handleSignOut}
       aria-label="Đăng xuất"
-      className="h-8 sm:h-9 bg-card text-sm font-medium px-2 sm:px-3"
+      className={cn(
+        "h-9 bg-card text-sm font-medium px-2.5 sm:px-3",
+        className
+      )}
     >
       {signingOut ? (
         <Loader2 className="size-4 animate-spin" />
       ) : (
         <LogOut className="size-4" />
       )}
-      <span className="hidden sm:inline">Đăng xuất</span>
+      <span className={showLabel ? "inline" : "hidden sm:inline"}>Đăng xuất</span>
     </Button>
   );
 }

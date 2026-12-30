@@ -72,7 +72,7 @@ export function JoinGoalDialog({ fullWidth }: { fullWidth?: boolean }) {
             size="lg"
             className={
               fullWidth
-                ? "w-full h-12 bg-card text-base font-bold rounded-xl"
+                ? "w-full h-12 px-3 sm:px-5 bg-card text-sm sm:text-base font-bold rounded-xl"
                 : "h-12 px-5 bg-card text-base font-bold rounded-xl"
             }
           />

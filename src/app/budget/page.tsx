@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 
 function BudgetSkeleton() {
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-dvh flex flex-col bg-background">
       <div className="h-16 border-b border-border bg-card/80" />
       <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
         <div className="space-y-2">
@@ -175,14 +175,14 @@ async function BudgetContent() {
     "Bạn";
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-dvh flex flex-col bg-background">
       <AppNav
         userId={user.id}
         displayName={displayName}
         avatarUrl={profile?.avatar_url ?? null}
       />
 
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-5">
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10 space-y-5">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Chi tiêu của tôi

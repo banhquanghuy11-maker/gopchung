@@ -7,6 +7,7 @@ import {
   AlertCircle,
   ArrowRight,
   BookOpen,
+  Calculator,
   Camera,
   CheckCircle2,
   ChevronRight,
@@ -30,6 +31,7 @@ import {
 } from "@/app/auth/actions";
 import { BadgeList } from "@/components/badge-list";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
+import { SignOutButton } from "@/components/SignOutButton";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Money } from "@/components/PrivacyProvider";
 import { useGuide } from "@/components/GuideProvider";
@@ -425,7 +427,7 @@ export function ProfileWorkspace({
 
       {/* Bố cục 2 tab gọn */}
       <Tabs defaultValue="journey" className="space-y-4">
-        <TabsList className="h-10 p-1 w-full sm:w-auto">
+        <TabsList className="h-11 sm:h-10 p-1 w-full sm:w-auto">
           <TabsTrigger value="journey" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
             Hành trình của tôi
           </TabsTrigger>
@@ -663,7 +665,7 @@ export function ProfileWorkspace({
                 <Button
                   type="submit"
                   disabled={savingName}
-                  className="h-11 px-6 font-bold rounded-xl"
+                  className="w-full sm:w-auto h-11 px-6 font-bold rounded-xl"
                 >
                   {savingName ? (
                     <>
@@ -731,7 +733,7 @@ export function ProfileWorkspace({
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
                     >
                       {showPassword ? (
                         <EyeOff className="size-4" />
@@ -762,7 +764,7 @@ export function ProfileWorkspace({
                 <Button
                   type="submit"
                   disabled={savingPassword}
-                  className="h-11 px-6 font-bold rounded-xl"
+                  className="w-full sm:w-auto h-11 px-6 font-bold rounded-xl"
                 >
                   {savingPassword ? (
                     <>
@@ -834,8 +836,23 @@ export function ProfileWorkspace({
           </button>
 
           <Link
+            href="/"
+            className="md:hidden w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Calculator className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Tính nhanh mục tiêu ước mơ
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+          </Link>
+
+          <Link
             href="/about"
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+            className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
           >
             <span className="flex items-center gap-3 min-w-0">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -868,6 +885,14 @@ export function ProfileWorkspace({
       </Card>
 
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+
+      {/* Nút đăng xuất trên mobile (vì Top Header mobile đã rút gọn) */}
+      <div className="md:hidden pt-1">
+        <SignOutButton
+          showLabel
+          className="w-full h-11 rounded-xl font-semibold text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+        />
+      </div>
 
       {/* Ghi chú bảo mật tinh tế */}
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground px-2 pt-1">
