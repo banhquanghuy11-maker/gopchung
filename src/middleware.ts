@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/utils/supabase/env";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/goals", "/budget", "/profile"];
+const PROTECTED_PREFIXES = ["/dashboard", "/goals", "/budget", "/profile", "/admin"];
 const AUTH_PATHS = ["/login", "/register"];
 
 function getSafeNextPath(raw: string | null): string {

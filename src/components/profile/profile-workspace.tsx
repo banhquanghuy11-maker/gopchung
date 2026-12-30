@@ -16,7 +16,9 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  MessageSquareHeart,
   Save,
+  ShieldCheck,
   Smartphone,
   Trash2,
   UserCircle2,
@@ -27,6 +29,7 @@ import {
   type AuthActionState,
 } from "@/app/auth/actions";
 import { BadgeList } from "@/components/badge-list";
+import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Money } from "@/components/PrivacyProvider";
 import { useGuide } from "@/components/GuideProvider";
@@ -113,6 +116,28 @@ export function ProfileWorkspace({
   const router = useRouter();
   const toast = useToast();
   const { openOnboarding, openInstallGuide } = useGuide();
+  const [feedbackOpen, setFeedbackOpen] = React.useState(false);
+  const [isAdmin, setIsAdmin] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const checkAdmin = async () => {
+      try {
+        const res = await fetch("/api/admin/me");
+        if (!res.ok) return;
+        const data = (await res.json()) as { isAdmin?: boolean };
+        if (!cancelled && data.isAdmin === true) {
+          setIsAdmin(true);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng nhẹ
+      }
+    };
+    void checkAdmin();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Avatar upload state
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(
@@ -792,6 +817,22 @@ export function ProfileWorkspace({
             <ChevronRight className="size-4 text-muted-foreground shrink-0" />
           </button>
 
+          <button
+            type="button"
+            onClick={() => setFeedbackOpen(true)}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <MessageSquareHeart className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Góp ý / Báo lỗi
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+          </button>
+
           <Link
             href="/about"
             className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
@@ -806,8 +847,27 @@ export function ProfileWorkspace({
             </span>
             <ChevronRight className="size-4 text-muted-foreground shrink-0" />
           </Link>
+
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left bg-indigo-50/60 dark:bg-indigo-950/30 hover:bg-indigo-100/60 dark:hover:bg-indigo-950/50 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300">
+                  <ShieldCheck className="size-4" />
+                </span>
+                <span className="text-sm font-bold text-indigo-900 dark:text-indigo-200">
+                  Trung tâm Quản trị (Admin)
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            </Link>
+          )}
         </CardContent>
       </Card>
+
+      <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
       {/* Ghi chú bảo mật tinh tế */}
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground px-2 pt-1">

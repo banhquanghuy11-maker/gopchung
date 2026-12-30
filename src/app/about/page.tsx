@@ -25,6 +25,7 @@ function GithubIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+import { AboutFeedbackAction } from "@/components/AboutFeedbackAction";
 import { BrandLogo } from "@/components/brand-logo";
 import { CreatorAvatar } from "@/components/CreatorAvatar";
 import { CreatorFooter } from "@/components/CreatorFooter";
@@ -307,16 +308,7 @@ export default function AboutPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <a
-                  href={feedbackMailto}
-                  className={cn(
-                    buttonVariants({ variant: "default", size: "sm" }),
-                    "h-10 rounded-xl px-4 font-bold"
-                  )}
-                >
-                  <Mail className="size-4" />
-                  Gửi góp ý qua email
-                </a>
+                <AboutFeedbackAction mailtoHref={feedbackMailto} />
                 {CREATOR.socials.github && (
                   <a
                     href={CREATOR.socials.github}

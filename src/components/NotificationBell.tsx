@@ -8,6 +8,7 @@ import {
   CalendarClock,
   CheckCheck,
   Loader2,
+  Megaphone,
   X,
 } from "lucide-react";
 import { markNotificationsReadAction } from "@/app/goals/actions";
@@ -371,6 +372,10 @@ export function NotificationBell({ userId }: NotificationBellProps) {
                     <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
                       <CalendarClock className="size-3.5" />
                     </span>
+                  ) : item.type === "SYSTEM" ? (
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70">
+                      <Megaphone className="size-3.5" />
+                    </span>
                   ) : (
                     <span
                       className={cn(
@@ -413,9 +418,18 @@ export function NotificationBell({ userId }: NotificationBellProps) {
           className="fixed top-[72px] inset-x-3 sm:left-auto sm:right-5 sm:max-w-sm z-[90] animate-in fade-in slide-in-from-top-2 duration-200"
         >
           <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl p-3.5 flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 mt-0.5">
+            <span
+              className={cn(
+                "flex size-9 shrink-0 items-center justify-center rounded-xl mt-0.5",
+                liveToast.type === "SYSTEM"
+                  ? "bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300"
+                  : "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300"
+              )}
+            >
               {liveToast.type === "REMINDER" ? (
                 <CalendarClock className="size-4" />
+              ) : liveToast.type === "SYSTEM" ? (
+                <Megaphone className="size-4" />
               ) : (
                 <BellRing className="size-4" />
               )}
