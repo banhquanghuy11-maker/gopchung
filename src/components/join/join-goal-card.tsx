@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, LogIn, UserPlus, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { GoalCoverBanner } from "@/components/goals/goal-cover-banner";
@@ -49,7 +48,7 @@ export function JoinGoalCard({
   };
 
   return (
-    <Card className="w-full max-w-md overflow-hidden rounded-3xl shadow-xl border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
+    <Card className="w-full max-w-md overflow-hidden rounded-2xl p-0 gap-0 border border-border bg-card">
       <GoalCoverBanner
         coverImage={preview.cover_image}
         category={preview.category}
@@ -57,15 +56,15 @@ export function JoinGoalCard({
         className="aspect-[16/10]"
       >
         <div className="absolute top-3 left-3">
-          <Badge className="bg-white/90 text-slate-900 backdrop-blur-xs font-semibold border-0 shadow-sm">
+          <span className="inline-flex items-center rounded-md border border-white/15 bg-[#111110]/55 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#FAF8F4] backdrop-blur-xs">
             {dream.shortLabel}
-          </Badge>
+          </span>
         </div>
-        <div className="absolute bottom-3 left-4 right-4 text-white space-y-1">
-          <p className="text-xs font-medium text-white/90">
+        <div className="absolute bottom-3.5 left-4 right-4 space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D4A962]">
             Lời mời tham gia quỹ gia đình
           </p>
-          <h1 className="text-2xl font-bold leading-tight drop-shadow-sm">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#FAF8F4] leading-tight">
             {preview.name}
           </h1>
         </div>
@@ -73,26 +72,26 @@ export function JoinGoalCard({
 
       <CardContent className="p-6 space-y-5">
         {preview.description && (
-          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             {preview.description}
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/80 p-3.5 space-y-0.5">
-            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+        <div className="grid grid-cols-2 divide-x divide-border rounded-xl border border-border bg-muted/40 py-3.5">
+          <div className="px-4 space-y-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Mục tiêu quỹ
             </p>
-            <p className="text-base sm:text-lg font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
+            <p className="font-display text-base sm:text-lg font-semibold text-primary tabular-nums">
               {formatVND(Number(preview.target_amount))}
             </p>
           </div>
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-0.5">
-            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1">
-              <Users className="size-3.5" />
+          <div className="px-4 space-y-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground flex items-center gap-1">
+              <Users className="size-3 text-accent-gold" />
               Đang cùng góp
             </p>
-            <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+            <p className="font-display text-base sm:text-lg font-semibold text-foreground tabular-nums">
               {Number(preview.member_count)} thành viên
             </p>
           </div>
@@ -104,17 +103,17 @@ export function JoinGoalCard({
             size="lg"
             disabled={joining}
             onClick={handleJoin}
-            className="w-full h-13 text-base font-bold rounded-xl shadow-md shadow-primary/25"
+            className="w-full h-12 text-sm sm:text-base font-semibold rounded-xl"
           >
             {joining ? (
               <>
-                <Loader2 className="size-5 animate-spin" />
+                <Loader2 className="size-4 animate-spin" />
                 Đang vào quỹ...
               </>
             ) : (
               <>
                 Tham gia quỹ ngay
-                <ArrowRight className="size-5" />
+                <ArrowRight className="size-4" />
               </>
             )}
           </Button>
@@ -124,7 +123,7 @@ export function JoinGoalCard({
               href={`/login?next=${encodeURIComponent(joinPath)}`}
               className={cn(
                 buttonVariants({ size: "lg" }),
-                "w-full h-12 text-base font-bold rounded-xl shadow-sm"
+                "w-full h-11 text-sm sm:text-base font-semibold rounded-xl"
               )}
             >
               <LogIn className="size-4" />
@@ -134,7 +133,7 @@ export function JoinGoalCard({
               href={`/register?next=${encodeURIComponent(joinPath)}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
-                "w-full h-12 text-base font-bold rounded-xl bg-white dark:bg-slate-800"
+                "w-full h-11 text-sm sm:text-base font-medium rounded-xl bg-card"
               )}
             >
               <UserPlus className="size-4" />
@@ -143,7 +142,7 @@ export function JoinGoalCard({
           </div>
         )}
 
-        <p className="text-center text-xs text-slate-500 leading-relaxed">
+        <p className="text-center text-xs text-muted-foreground leading-relaxed">
           CoNest không giữ tiền hộ — mọi khoản đóng góp chuyển thẳng vào tài
           khoản ngân hàng của gia đình.
         </p>

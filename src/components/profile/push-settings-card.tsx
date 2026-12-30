@@ -112,7 +112,7 @@ export function PushSettingsCard() {
   };
 
   return (
-    <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+    <Card id="push-settings" className="rounded-2xl scroll-mt-20">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           {isSubscribed ? (
@@ -130,10 +130,10 @@ export function PushSettingsCard() {
 
       <CardContent className="space-y-4">
         {needsIosInstall && (
-          <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/50 p-3.5 space-y-2.5">
+          <div className="rounded-xl border border-accent-gold/50 border-l-2 border-l-accent-gold bg-accent-gold/[0.08] p-3.5 space-y-2.5">
             <div className="flex items-start gap-2.5">
-              <Smartphone className="size-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" />
-              <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100 leading-relaxed">
+              <Smartphone className="size-4 text-accent-gold shrink-0 mt-0.5" />
+              <p className="text-xs sm:text-sm text-foreground leading-relaxed">
                 Trên iPhone, hãy thêm CoNest ra màn hình chính trước rồi mở từ
                 biểu tượng đó để bật thông báo.
               </p>
@@ -143,7 +143,7 @@ export function PushSettingsCard() {
               size="sm"
               variant="outline"
               onClick={openInstallGuide}
-              className="h-8 rounded-lg bg-white dark:bg-slate-800 text-xs font-semibold"
+              className="h-8 rounded-lg bg-card text-xs font-medium"
             >
               Xem hướng dẫn cài app
             </Button>
@@ -206,13 +206,13 @@ export function PushSettingsCard() {
             onClick={handleToggle}
             className={cn(
               "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-              isSubscribed ? "bg-primary" : "bg-slate-300 dark:bg-slate-700"
+              isSubscribed ? "bg-primary" : "bg-muted border border-border"
             )}
           >
             <span
               className={cn(
-                "inline-block size-5 transform rounded-full bg-white shadow transition-transform",
-                isSubscribed ? "translate-x-6" : "translate-x-1"
+                "inline-block size-5 transform rounded-full bg-card shadow-xs transition-transform",
+                isSubscribed ? "translate-x-6" : "translate-x-0.5"
               )}
             />
           </button>

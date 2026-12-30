@@ -33,7 +33,7 @@ export function CreatorAvatar({ className }: { className?: string }) {
     <div
       aria-label={CREATOR.name}
       className={cn(
-        "relative flex size-24 sm:size-28 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-600 to-slate-700 text-white font-bold text-2xl sm:text-3xl tracking-tight shadow-md ring-4 ring-white dark:ring-slate-900 select-none",
+        "relative flex size-20 sm:size-24 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#134E3A] dark:bg-[#16362B] font-display text-[#D4A962] font-semibold text-2xl sm:text-3xl tracking-[-0.02em] ring-1 ring-accent-gold/65 ring-offset-2 ring-offset-background select-none",
         className
       )}
     >

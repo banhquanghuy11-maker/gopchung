@@ -277,12 +277,19 @@ function truncateText(
   return `${out}…`;
 }
 
+export type SummaryCardTheme = "cream" | "forest";
+
+export interface SummaryCardRenderOptions {
+  theme?: SummaryCardTheme;
+}
+
 /**
- * Dựng thẻ ảnh tổng kết tháng 1080×1350 (tỷ lệ 4:5) bằng HTML5 Canvas 2D thuần.
- * Tuyệt đối không dùng html2canvas để tránh lỗi oklch của Tailwind v4.
+ * Dựng thẻ ảnh tổng kết tháng 1080×1350 (tỷ lệ 4:5) theo chuẩn Warm Editorial
+ * bằng HTML5 Canvas 2D thuần (không dùng html2canvas).
  */
 export async function renderSummaryCardBlob(
-  data: MonthlySummaryData
+  data: MonthlySummaryData,
+  options?: SummaryCardRenderOptions
 ): Promise<Blob> {
   const W = 1080;
   const H = 1350;
@@ -295,349 +302,418 @@ export async function renderSummaryCardBlob(
     throw new Error("Trình duyệt không hỗ trợ tạo ảnh Canvas 2D.");
   }
 
-  // Đợi font hệ thống/Google font sẵn sàng nếu có
-  if (document.fonts?.ready) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // Dùng fallback sans-serif
+  // Đợi font web sẵn sàng trước khi vẽ text (an toàn cho SSR/test & mobile)
+  try {
+    if (typeof document !== "undefined" && document.fonts) {
+      if (typeof document.fonts.load === "function") {
+        await Promise.allSettled([
+          document.fonts.load('600 54px "Fraunces"'),
+          document.fonts.load('600 26px "Be Vietnam Pro"'),
+        ]);
+      }
+      if (document.fonts.ready) {
+        await document.fonts.ready;
+      }
     }
+  } catch {
+    // Dùng fallback font chuẩn bên dưới
   }
 
-  const fontStack = `"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+  const displayFont = `"Fraunces", Georgia, serif`;
+  const sansFont = `"Be Vietnam Pro", system-ui, sans-serif`;
 
-  // 1. Nền tổng thể
-  ctx.fillStyle = "#f8fafc";
+  const isForest = options?.theme === "forest";
+  const palette = isForest
+    ? {
+        bg: "#134E3A",
+        surface: "rgba(250, 248, 244, 0.06)",
+        surfaceBorder: "rgba(212, 169, 98, 0.28)",
+        gold: "#D4A962",
+        goldSoft: "rgba(212, 169, 98, 0.42)",
+        ink: "#FAF8F4",
+        inkMuted: "rgba(250, 248, 244, 0.72)",
+        balance: "#FAF8F4",
+        accentNumber: "#D4A962",
+        barTrack: "rgba(250, 248, 244, 0.16)",
+        barFill: "#D4A962",
+        divider: "rgba(250, 248, 244, 0.16)",
+        positive: "#D4A962",
+      }
+    : {
+        bg: "#FAF8F4",
+        surface: "#FFFFFF",
+        surfaceBorder: "#EAE5DC",
+        gold: "#B88A44",
+        goldSoft: "rgba(184, 138, 68, 0.45)",
+        ink: "#161614",
+        inkMuted: "#5E5B54",
+        balance: "#134E3A",
+        accentNumber: "#134E3A",
+        barTrack: "#EAE5DC",
+        barFill: "#134E3A",
+        divider: "#EAE5DC",
+        positive: "#134E3A",
+      };
+
+  // 1. Nền Warm Editorial (#FAF8F4 hoặc #134E3A)
+  ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, W, H);
 
-  // 2. Nửa trên: Ảnh bìa ước mơ hoặc gradient xanh ngọc - vàng ấm
-  const coverH = 460;
-  const coverImg = await loadCoverImage(data.coverImage);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, coverH);
-  ctx.clip();
-
-  if (coverImg) {
-    drawCoverImageCropped(ctx, coverImg, 0, 0, W, coverH);
-  } else {
-    const bgGrad = ctx.createLinearGradient(0, 0, W, coverH);
-    bgGrad.addColorStop(0, "#064e3b");
-    bgGrad.addColorStop(0.55, "#0d9488");
-    bgGrad.addColorStop(1, "#d97706");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, coverH);
-
-    // Điểm nhấn ánh sáng mềm
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-    ctx.beginPath();
-    ctx.arc(W * 0.85, coverH * 0.2, 210, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(W * 0.12, coverH * 0.85, 160, 0, Math.PI * 2);
-    ctx.fill();
+  if (isForest) {
+    const sheen = ctx.createRadialGradient(W * 0.88, 120, 40, W * 0.88, 120, 620);
+    sheen.addColorStop(0, "rgba(212, 169, 98, 0.18)");
+    sheen.addColorStop(1, "rgba(212, 169, 98, 0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, W, H);
   }
 
-  // Lớp phủ gradient tối mềm để chữ trắng luôn cực kỳ sắc nét
-  const scrimTop = ctx.createLinearGradient(0, 0, 0, 150);
-  scrimTop.addColorStop(0, "rgba(2, 6, 23, 0.55)");
-  scrimTop.addColorStop(1, "rgba(2, 6, 23, 0)");
-  ctx.fillStyle = scrimTop;
-  ctx.fillRect(0, 0, W, 150);
-
-  const scrimBottom = ctx.createLinearGradient(0, coverH - 290, 0, coverH);
-  scrimBottom.addColorStop(0, "rgba(2, 6, 23, 0)");
-  scrimBottom.addColorStop(0.5, "rgba(2, 6, 23, 0.55)");
-  scrimBottom.addColorStop(1, "rgba(2, 6, 23, 0.90)");
-  ctx.fillStyle = scrimBottom;
-  ctx.fillRect(0, coverH - 290, W, 290);
-  ctx.restore();
-
-  // Huy hiệu CoNest góc trên trái
-  drawRoundedRect(ctx, 52, 46, 210, 62, 31);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
-  ctx.fill();
-
-  // Logo mark xanh ngọc
-  drawRoundedRect(ctx, 64, 56, 42, 42, 12);
-  ctx.fillStyle = "#047857";
-  ctx.fill();
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(73, 86);
-  ctx.lineTo(81, 77);
-  ctx.lineTo(87, 83);
-  ctx.lineTo(97, 70);
-  ctx.stroke();
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = `700 30px ${fontStack}`;
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.fillText("CoNest", 120, 78);
-
-  // Nhãn tháng báo cáo góc trên phải
-  const monthBadgeText = `Tổng kết ${data.monthLabel}`;
-  ctx.font = `700 24px ${fontStack}`;
-  const badgeW = Math.min(440, ctx.measureText(monthBadgeText).width + 54);
-  drawRoundedRect(ctx, W - 52 - badgeW, 50, badgeW, 54, 27);
-  ctx.fillStyle = "rgba(251, 191, 36, 0.95)";
-  ctx.fill();
-  ctx.fillStyle = "#451a03";
-  ctx.textAlign = "center";
-  ctx.fillText(monthBadgeText, W - 52 - badgeW / 2, 78);
-
-  // Tên quỹ & danh mục ở đáy ảnh bìa
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.font = `600 24px ${fontStack}`;
-  ctx.fillStyle = "rgba(167, 243, 208, 0.95)";
-  ctx.fillText(data.goalCategoryLabel.toUpperCase(), 56, coverH - 138);
-
-  ctx.font = `700 54px ${fontStack}`;
-  ctx.fillStyle = "#ffffff";
-  const titleLines = wrapTextLines(ctx, data.goalName, W - 112, 2);
-  if (titleLines.length === 1) {
-    ctx.fillText(titleLines[0], 56, coverH - 58);
-  } else {
-    ctx.fillText(titleLines[0], 56, coverH - 90);
-    ctx.fillText(titleLines[1], 56, coverH - 30);
-  }
-
-  // 3. Khung trắng phần giữa (chồng nhẹ bo góc lên mép ảnh)
-  const bodyX = 48;
-  const bodyY = coverH - 16;
-  const bodyW = W - 96;
-  const bodyH = 430;
-
-  ctx.save();
-  ctx.shadowColor = "rgba(15, 23, 42, 0.08)";
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 8;
-  drawRoundedRect(ctx, bodyX, bodyY, bodyW, bodyH, 34);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.restore();
-
-  drawRoundedRect(ctx, bodyX, bodyY, bodyW, bodyH, 34);
-  ctx.strokeStyle = "#e2e8f0";
+  // 2. Viền kép mảnh màu vàng đồng (#B88A44 / #D4A962)
+  drawRoundedRect(ctx, 26, 26, W - 52, H - 52, 24);
+  ctx.strokeStyle = palette.gold;
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Tổng quỹ hiện có
+  drawRoundedRect(ctx, 38, 38, W - 76, H - 76, 18);
+  ctx.strokeStyle = palette.goldSoft;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  // 3. Đầu trang biên tập: CoNest. + kỳ báo cáo
+  const padX = 72;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = palette.ink;
+  ctx.font = `600 38px ${displayFont}`;
+  ctx.fillText("CoNest", padX, 92);
+  const brandW = ctx.measureText("CoNest").width;
+  ctx.fillStyle = palette.gold;
+  ctx.beginPath();
+  ctx.arc(padX + brandW + 9, 100, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textAlign = "right";
+  ctx.font = `600 20px ${sansFont}`;
+  ctx.fillStyle = palette.gold;
+  ctx.fillText(
+    `TỔNG KẾT · ${data.monthLabel.toUpperCase()}`,
+    W - padX,
+    92
+  );
+
+  ctx.strokeStyle = palette.divider;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(padX, 130);
+  ctx.lineTo(W - padX, 130);
+  ctx.stroke();
+
+  // 4. Ảnh bìa ước mơ bo góc tinh tế
+  const coverX = padX;
+  const coverY = 156;
+  const coverW = W - padX * 2;
+  const coverH = 304;
+  const coverImg = await loadCoverImage(data.coverImage);
+
+  ctx.save();
+  drawRoundedRect(ctx, coverX, coverY, coverW, coverH, 22);
+  ctx.clip();
+
+  if (coverImg) {
+    drawCoverImageCropped(ctx, coverImg, coverX, coverY, coverW, coverH);
+  } else {
+    const bgGrad = ctx.createLinearGradient(
+      coverX,
+      coverY,
+      coverX + coverW,
+      coverY + coverH
+    );
+    bgGrad.addColorStop(0, "#134E3A");
+    bgGrad.addColorStop(0.65, "#1B4332");
+    bgGrad.addColorStop(1, "#3A3124");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(coverX, coverY, coverW, coverH);
+  }
+
+  // Lớp phủ gradient tối mỏng ở chân ảnh
+  const scrim = ctx.createLinearGradient(
+    0,
+    coverY + coverH - 220,
+    0,
+    coverY + coverH
+  );
+  scrim.addColorStop(0, "rgba(17, 17, 16, 0)");
+  scrim.addColorStop(0.55, "rgba(17, 17, 16, 0.52)");
+  scrim.addColorStop(1, "rgba(17, 17, 16, 0.88)");
+  ctx.fillStyle = scrim;
+  ctx.fillRect(coverX, coverY + coverH - 220, coverW, 220);
+  ctx.restore();
+
+  drawRoundedRect(ctx, coverX, coverY, coverW, coverH, 22);
+  ctx.strokeStyle = palette.goldSoft;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Danh mục & tên quỹ bằng Fraunces serif thanh lịch trên chân ảnh
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `700 22px ${fontStack}`;
-  ctx.fillStyle = "#64748b";
-  ctx.fillText("TỔNG QUỸ HIỆN CÓ", bodyX + 46, bodyY + 58);
+  ctx.font = `600 18px ${sansFont}`;
+  ctx.fillStyle = "#D4A962";
+  ctx.fillText(
+    data.goalCategoryLabel.toUpperCase(),
+    coverX + 34,
+    coverY + coverH - 116
+  );
+
+  ctx.font = `600 46px ${displayFont}`;
+  ctx.fillStyle = "#FAF8F4";
+  const titleLines = wrapTextLines(ctx, data.goalName, coverW - 68, 2);
+  if (titleLines.length === 1) {
+    ctx.fillText(titleLines[0], coverX + 34, coverY + coverH - 42);
+  } else {
+    ctx.fillText(titleLines[0], coverX + 34, coverY + coverH - 72);
+    ctx.fillText(titleLines[1], coverX + 34, coverY + coverH - 22);
+  }
+
+  // 5. Khối bảng cân đối số dư trung tâm
+  const cardX = padX;
+  const cardY = 486;
+  const cardW = W - padX * 2;
+  const cardH = 342;
+
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 22);
+  ctx.fillStyle = palette.surface;
+  ctx.fill();
+  ctx.strokeStyle = palette.surfaceBorder;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const innerX = cardX + 40;
+  const innerW = cardW - 80;
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `600 19px ${sansFont}`;
+  ctx.fillStyle = palette.inkMuted;
+  ctx.fillText("TỔNG QUỸ HIỆN CÓ", innerX, cardY + 52);
 
   const balanceStr = formatVND(data.currentBalance);
-  let balanceFontSize = 72;
-  ctx.font = `700 ${balanceFontSize}px ${fontStack}`;
+  let balanceFontSize = 68;
+  ctx.font = `600 ${balanceFontSize}px ${displayFont}`;
   while (
-    balanceFontSize > 44 &&
-    ctx.measureText(balanceStr).width > bodyW - 92
+    balanceFontSize > 42 &&
+    ctx.measureText(balanceStr).width > innerW
   ) {
     balanceFontSize -= 4;
-    ctx.font = `700 ${balanceFontSize}px ${fontStack}`;
+    ctx.font = `600 ${balanceFontSize}px ${displayFont}`;
   }
-  ctx.fillStyle = "#065f46";
-  ctx.fillText(balanceStr, bodyX + 46, bodyY + 136);
+  ctx.fillStyle = palette.balance;
+  ctx.fillText(balanceStr, innerX, cardY + 128);
 
-  // Dòng mục tiêu & %
+  // Dòng mục tiêu & % hoàn thành
   const pctLabel = `${data.progressPercent.toLocaleString("vi-VN")}%`;
-  ctx.font = `500 26px ${fontStack}`;
-  ctx.fillStyle = "#475569";
+  ctx.font = `500 23px ${sansFont}`;
+  ctx.fillStyle = palette.inkMuted;
   ctx.fillText(
     `Mục tiêu: ${formatVND(data.targetAmount)}`,
-    bodyX + 46,
-    bodyY + 186
+    innerX,
+    cardY + 172
   );
 
   ctx.textAlign = "right";
-  ctx.font = `700 32px ${fontStack}`;
-  ctx.fillStyle = "#047857";
-  ctx.fillText(pctLabel, bodyX + bodyW - 46, bodyY + 186);
+  ctx.font = `600 30px ${displayFont}`;
+  ctx.fillStyle = palette.gold;
+  ctx.fillText(pctLabel, innerX + innerW, cardY + 172);
 
-  // Thanh tiến độ bo tròn
-  const barX = bodyX + 46;
-  const barY = bodyY + 206;
-  const barW = bodyW - 92;
-  const barH = 30;
-  drawRoundedRect(ctx, barX, barY, barW, barH, 15);
-  ctx.fillStyle = "#e2e8f0";
+  // Thanh tiến độ mảnh chuẩn biên tập
+  const barY = cardY + 190;
+  const barH = 12;
+  drawRoundedRect(ctx, innerX, barY, innerW, barH, 6);
+  ctx.fillStyle = palette.barTrack;
   ctx.fill();
 
   const fillRatio = Math.max(0, Math.min(1, data.progressPercent / 100));
   if (fillRatio > 0) {
-    const fillW = Math.max(30, barW * fillRatio);
-    const barGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-    barGrad.addColorStop(0, "#059669");
-    barGrad.addColorStop(1, "#14b8a6");
-    drawRoundedRect(ctx, barX, barY, Math.min(barW, fillW), barH, 15);
-    ctx.fillStyle = barGrad;
+    const fillW = Math.max(12, innerW * fillRatio);
+    drawRoundedRect(ctx, innerX, barY, Math.min(innerW, fillW), barH, 6);
+    ctx.fillStyle = palette.barFill;
     ctx.fill();
   }
 
-  // Hai ô chỉ số gọn bên dưới thanh tiến độ
-  const statGap = 24;
-  const statW = (bodyW - 92 - statGap) / 2;
-  const statY = bodyY + 264;
-  const statH = 140;
-
-  // Ô 1: Tăng thêm trong tháng
-  drawRoundedRect(ctx, barX, statY, statW, statH, 24);
-  ctx.fillStyle = "#ecfdf5";
-  ctx.fill();
-  ctx.strokeStyle = "#a7f3d0";
-  ctx.lineWidth = 2;
+  // Đường kẻ mảnh tách 2 cột KPI bên dưới
+  const kpiTop = cardY + 224;
+  ctx.strokeStyle = palette.divider;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(innerX, kpiTop);
+  ctx.lineTo(innerX + innerW, kpiTop);
   ctx.stroke();
 
+  const midX = innerX + innerW / 2;
+  ctx.beginPath();
+  ctx.moveTo(midX, kpiTop + 14);
+  ctx.lineTo(midX, cardY + cardH - 22);
+  ctx.stroke();
+
+  // KPI trái: Tăng thêm trong tháng
   ctx.textAlign = "left";
-  ctx.font = `600 22px ${fontStack}`;
-  ctx.fillStyle = "#047857";
-  ctx.fillText(`Tăng thêm ${data.monthLabel}`, barX + 26, statY + 46);
+  ctx.font = `600 18px ${sansFont}`;
+  ctx.fillStyle = palette.inkMuted;
+  ctx.fillText(
+    `TĂNG THÊM ${data.monthLabel.toUpperCase()}`,
+    innerX,
+    kpiTop + 36
+  );
 
   const addedText = `+${formatVND(data.monthNetAdded)}`;
-  let addedSize = 38;
-  ctx.font = `700 ${addedSize}px ${fontStack}`;
-  while (addedSize > 26 && ctx.measureText(addedText).width > statW - 52) {
+  let addedSize = 34;
+  ctx.font = `600 ${addedSize}px ${displayFont}`;
+  while (
+    addedSize > 24 &&
+    ctx.measureText(addedText).width > innerW / 2 - 28
+  ) {
     addedSize -= 2;
-    ctx.font = `700 ${addedSize}px ${fontStack}`;
+    ctx.font = `600 ${addedSize}px ${displayFont}`;
   }
-  ctx.fillStyle = "#064e3b";
-  ctx.fillText(addedText, barX + 26, statY + 100);
+  ctx.fillStyle = palette.accentNumber;
+  ctx.fillText(addedText, innerX, kpiTop + 80);
 
   if (data.monthInterest > 0) {
-    ctx.font = `500 18px ${fontStack}`;
-    ctx.fillStyle = "#0f766e";
+    ctx.font = `500 18px ${sansFont}`;
+    ctx.fillStyle = palette.gold;
     ctx.fillText(
       `Gồm ${formatVND(data.monthInterest)} tiền lãi`,
-      barX + 26,
-      statY + 126
+      innerX,
+      kpiTop + 106
     );
   }
 
-  // Ô 2: Cột mốc kế tiếp
-  const stat2X = barX + statW + statGap;
-  drawRoundedRect(ctx, stat2X, statY, statW, statH, 24);
-  ctx.fillStyle = data.nextMilestone ? "#fffbeb" : "#eff6ff";
-  ctx.fill();
-  ctx.strokeStyle = data.nextMilestone ? "#fde68a" : "#bfdbfe";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.font = `600 22px ${fontStack}`;
-  ctx.fillStyle = data.nextMilestone ? "#b45309" : "#1d4ed8";
+  // KPI phải: Cột mốc kế tiếp
+  const rightX = midX + 28;
+  const rightMaxW = innerW / 2 - 28;
+  ctx.font = `600 18px ${sansFont}`;
+  ctx.fillStyle = palette.inkMuted;
   ctx.fillText(
-    data.nextMilestone ? "Cột mốc kế tiếp" : "Trạng thái quỹ",
-    stat2X + 26,
-    statY + 46
+    data.nextMilestone ? "CỘT MỐC KẾ TIẾP" : "TRẠNG THÁI QUỸ",
+    rightX,
+    kpiTop + 36
   );
 
   if (data.nextMilestone) {
-    ctx.font = `700 30px ${fontStack}`;
-    ctx.fillStyle = "#78350f";
+    ctx.font = `600 30px ${displayFont}`;
+    ctx.fillStyle = palette.ink;
     ctx.fillText(
-      truncateText(ctx, data.nextMilestone.title, statW - 52),
-      stat2X + 26,
-      statY + 90
+      truncateText(ctx, data.nextMilestone.title, rightMaxW),
+      rightX,
+      kpiTop + 78
     );
-    ctx.font = `600 20px ${fontStack}`;
-    ctx.fillStyle = "#92400e";
+    ctx.font = `500 19px ${sansFont}`;
+    ctx.fillStyle = palette.gold;
     ctx.fillText(
       `Còn thiếu ${formatVND(data.nextMilestone.remaining)}`,
-      stat2X + 26,
-      statY + 124
+      rightX,
+      kpiTop + 106
     );
   } else {
-    ctx.font = `700 30px ${fontStack}`;
-    ctx.fillStyle = "#1e3a8a";
+    ctx.font = `600 30px ${displayFont}`;
+    ctx.fillStyle = palette.ink;
     ctx.fillText(
-      data.progressPercent >= 100 ? "Đã về đích!" : "Đang tích lũy",
-      stat2X + 26,
-      statY + 94
+      data.progressPercent >= 100 ? "Đã về đích" : "Đang tích lũy",
+      rightX,
+      kpiTop + 78
     );
-    ctx.font = `500 20px ${fontStack}`;
-    ctx.fillStyle = "#1d4ed8";
+    ctx.font = `500 19px ${sansFont}`;
+    ctx.fillStyle = palette.gold;
     ctx.fillText(
       data.progressPercent >= 100
         ? "Chúc mừng cả nhà!"
-        : "Cùng giữ nhịp đều nhé",
-      stat2X + 26,
-      statY + 124
+        : "Cùng giữ nhịp đều đặn",
+      rightX,
+      kpiTop + 106
     );
   }
 
-  // 4. Phần dưới: Danh sách thành viên đã đóng góp trong tháng
-  const listX = 56;
-  const listY = bodyY + bodyH + 48;
-  const listW = W - 112;
+  // 6. Danh sách đóng góp kiểu sao kê thẳng cột
+  const listX = padX;
+  const listY = 876;
+  const listW = W - padX * 2;
 
   ctx.textAlign = "left";
-  ctx.font = `700 28px ${fontStack}`;
-  ctx.fillStyle = "#0f172a";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `600 30px ${displayFont}`;
+  ctx.fillStyle = palette.ink;
   ctx.fillText(`Đóng góp trong ${data.monthLabel}`, listX, listY);
 
   if (data.contributors.length === 0) {
-    drawRoundedRect(ctx, listX, listY + 22, listW, 132, 24);
-    ctx.fillStyle = "#ffffff";
+    drawRoundedRect(ctx, listX, listY + 24, listW, 116, 18);
+    ctx.fillStyle = palette.surface;
     ctx.fill();
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.surfaceBorder;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.textAlign = "center";
-    ctx.font = `500 24px ${fontStack}`;
-    ctx.fillStyle = "#64748b";
+    ctx.textBaseline = "middle";
+    ctx.font = `500 22px ${sansFont}`;
+    ctx.fillStyle = palette.inkMuted;
     ctx.fillText(
       "Chưa có khoản đóng góp được xác nhận trong tháng này.",
       W / 2,
-      listY + 96
+      listY + 82
     );
   } else {
     const visible = data.contributors.slice(0, 4);
-    const rowH = 56;
-    const rowGap = 10;
+    const rowH = 66;
+    const startY = listY + 24;
+
+    // Đường kẻ đầu danh sách
+    ctx.strokeStyle = palette.divider;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(listX, startY);
+    ctx.lineTo(listX + listW, startY);
+    ctx.stroke();
 
     visible.forEach((c, idx) => {
-      const ry = listY + 22 + idx * (rowH + rowGap);
-      drawRoundedRect(ctx, listX, ry, listW, rowH, 18);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      const ry = startY + idx * rowH;
+      const centerY = ry + rowH / 2;
 
-      // Dấu chấm thứ tự
-      ctx.fillStyle = "#10b981";
+      // Dấu chấm vàng đồng tinh tế
+      ctx.fillStyle = palette.gold;
       ctx.beginPath();
-      ctx.arc(listX + 28, ry + rowH / 2, 7, 0, Math.PI * 2);
+      ctx.arc(listX + 10, centerY, 5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.font = `600 24px ${fontStack}`;
-      ctx.fillStyle = "#0f172a";
-      ctx.fillText(truncateText(ctx, c.name, listW - 320), listX + 52, ry + rowH / 2 + 1);
+      ctx.font = `500 24px ${sansFont}`;
+      ctx.fillStyle = palette.ink;
+      ctx.fillText(
+        truncateText(ctx, c.name, listW - 320),
+        listX + 32,
+        centerY
+      );
 
       ctx.textAlign = "right";
-      ctx.font = `700 25px ${fontStack}`;
-      ctx.fillStyle = "#047857";
-      ctx.fillText(`+${formatVND(c.amount)}`, listX + listW - 26, ry + rowH / 2 + 1);
+      ctx.font = `600 25px ${sansFont}`;
+      ctx.fillStyle = palette.positive;
+      ctx.fillText(`+${formatVND(c.amount)}`, listX + listW, centerY);
+
+      // Đường kẻ mảnh dưới mỗi hàng
+      ctx.strokeStyle = palette.divider;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(listX, ry + rowH);
+      ctx.lineTo(listX + listW, ry + rowH);
+      ctx.stroke();
     });
 
     if (data.contributors.length > visible.length) {
       const moreCount = data.contributors.length - visible.length;
-      const moreY = listY + 22 + visible.length * (rowH + rowGap) + 22;
+      const moreY = startY + visible.length * rowH + 34;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.font = `500 21px ${fontStack}`;
-      ctx.fillStyle = "#64748b";
+      ctx.font = `500 20px ${sansFont}`;
+      ctx.fillStyle = palette.inkMuted;
       ctx.fillText(
         `và ${moreCount} thành viên khác đã đóng góp trong tháng`,
         W / 2,
@@ -646,22 +722,22 @@ export async function renderSummaryCardBlob(
     }
   }
 
-  // 5. Chân trang tinh tế
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = 2;
+  // 7. Chân ảnh kèm chữ ký tác giả
+  ctx.strokeStyle = palette.goldSoft;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(56, H - 82);
-  ctx.lineTo(W - 56, H - 82);
+  ctx.moveTo(padX, H - 108);
+  ctx.lineTo(W - padX, H - 108);
   ctx.stroke();
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `600 23px ${fontStack}`;
-  ctx.fillStyle = "#64748b";
+  ctx.font = `500 22px ${sansFont}`;
+  ctx.fillStyle = palette.inkMuted;
   ctx.fillText(
     "Minh bạch cùng CoNest · Tạo bởi Bành Quang Huy",
     W / 2,
-    H - 42
+    H - 72
   );
 
   return new Promise<Blob>((resolve, reject) => {

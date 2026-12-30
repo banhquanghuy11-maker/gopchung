@@ -99,169 +99,178 @@ export default function AboutPage() {
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 sm:px-6 py-8 sm:py-12 space-y-8">
-        {/* 1. Thẻ Tác giả (Creator Hero) */}
-        <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-          <div className="h-24 sm:h-28 bg-gradient-to-r from-emerald-600 via-teal-600 to-slate-700" />
-          <CardContent className="px-6 sm:px-8 pb-7">
-            <div className="-mt-12 sm:-mt-14 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-              <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5">
-                <CreatorAvatar />
-                <div className="space-y-1 pb-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                      {CREATOR.name}
-                    </h1>
-                    <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800 font-semibold">
-                      {CREATOR.appVersion}
-                    </Badge>
-                  </div>
-                  <p className="text-sm sm:text-base font-semibold text-primary">
-                    {CREATOR.role}
-                  </p>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                    {CREATOR.subtitle}
-                  </p>
-                </div>
-              </div>
-            </div>
+      <main className="flex-1 mx-auto w-full max-w-2xl px-4 sm:px-6 py-10 sm:py-16 space-y-12 sm:space-y-14">
+        {/* 1. Chân dung Tác giả — Editorial Masthead */}
+        <section className="space-y-6 pb-10 border-b border-border">
+          <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <span aria-hidden="true" className="h-px w-6 bg-accent-gold" />
+            <span>Câu chuyện sáng lập · {CREATOR.appVersion}</span>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-6">
-              {CREATOR.socials.github && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-6">
+            <CreatorAvatar />
+            <div className="space-y-1.5">
+              <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground leading-[1.15]">
+                {CREATOR.name}
+              </h1>
+              <p className="text-sm sm:text-base font-medium text-primary">
+                {CREATOR.role}
+              </p>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {CREATOR.subtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {CREATOR.socials.github && (
+              <a
+                href={CREATOR.socials.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants({ variant: "default", size: "sm" }),
+                  "h-9 rounded-xl px-4 font-semibold"
+                )}
+              >
+                <GithubIcon className="size-4" />
+                GitHub
+              </a>
+            )}
+
+            {CREATOR.socials.email && (
+              <a
+                href={`mailto:${CREATOR.socials.email}`}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "h-9 rounded-xl px-4 font-medium bg-card"
+                )}
+              >
+                <Mail className="size-4" />
+                Gửi email
+              </a>
+            )}
+
+            {extraSocials.map((item) => {
+              const Icon = item.icon;
+              return (
                 <a
-                  href={CREATOR.socials.github}
+                  key={item.key}
+                  href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(
-                    buttonVariants({ variant: "default", size: "sm" }),
-                    "h-10 rounded-xl px-4 font-semibold"
-                  )}
-                >
-                  <GithubIcon className="size-4" />
-                  GitHub
-                </a>
-              )}
-
-              {CREATOR.socials.email && (
-                <a
-                  href={`mailto:${CREATOR.socials.email}`}
-                  className={cn(
                     buttonVariants({ variant: "outline", size: "sm" }),
-                    "h-10 rounded-xl px-4 font-semibold bg-white dark:bg-slate-800"
+                    "h-9 rounded-xl px-4 font-medium bg-card"
                   )}
                 >
-                  <Mail className="size-4" />
-                  Gửi email
+                  <Icon className="size-4" />
+                  {item.label}
                 </a>
+              );
+            })}
+
+            <Link
+              href="/"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "h-9 rounded-xl px-3 font-medium text-muted-foreground sm:ml-auto"
               )}
+            >
+              <ArrowLeft className="size-4" />
+              Về trang chủ
+            </Link>
+          </div>
+        </section>
 
-              {extraSocials.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <a
-                    key={item.key}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "sm" }),
-                      "h-10 rounded-xl px-4 font-semibold bg-white dark:bg-slate-800"
-                    )}
-                  >
-                    <Icon className="size-4" />
-                    {item.label}
-                  </a>
-                );
-              })}
-
-              <Link
-                href="/"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "h-10 rounded-xl px-4 font-semibold sm:ml-auto"
-                )}
-              >
-                <ArrowLeft className="size-4" />
-                Về trang chủ
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 2. Câu chuyện ra đời CoNest */}
-        <section className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6 shadow-xs">
-          <div className="space-y-3">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <HeartHandshake className="size-5 text-primary" />
+        {/* 2. Bài viết biên tập: Câu chuyện ra đời CoNest */}
+        <article className="space-y-8">
+          <div className="space-y-4">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-foreground flex items-center gap-2.5">
+              <HeartHandshake className="size-5 text-accent-gold shrink-0" />
               Câu chuyện ra đời CoNest
             </h2>
-            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed max-w-3xl">
+            <p className="text-base sm:text-[17px] text-foreground/90 leading-[1.8]">
               {CREATOR.bio}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 p-5 space-y-2">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
-                <Landmark className="size-5" />
+          <div className="divide-y divide-border border-y border-border">
+            <div className="py-5 flex items-start gap-4">
+              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-primary">
+                <Landmark className="size-4" />
               </span>
-              <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                Minh bạch tuyệt đối
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Tiền thật chuyển thẳng vào tài khoản ngân hàng của gia đình —
-                ứng dụng không giữ tiền hộ, mọi khoản góp đều lưu rõ lịch sử.
-              </p>
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-semibold text-foreground">
+                  Minh bạch tuyệt đối
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Tiền thật chuyển thẳng vào tài khoản ngân hàng của gia đình —
+                  ứng dụng không giữ tiền hộ, mọi khoản góp đều lưu rõ lịch sử.
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 p-5 space-y-2">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300">
-                <Lock className="size-5" />
+            <div className="py-5 flex items-start gap-4">
+              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-accent-gold">
+                <Lock className="size-4" />
               </span>
-              <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                Riêng tư nghiêm ngặt
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Thu nhập và chi tiêu cá nhân được tách biệt nghiêm ngặt bằng
-                chính sách RLS của Supabase — chỉ một mình bạn xem được.
-              </p>
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-semibold text-foreground">
+                  Riêng tư nghiêm ngặt
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Thu nhập và chi tiêu cá nhân được tách biệt nghiêm ngặt bằng
+                  chính sách RLS của Supabase — chỉ một mình bạn xem được.
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 p-5 space-y-2">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300">
-                <Sparkles className="size-5" />
+            <div className="py-5 flex items-start gap-4">
+              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-primary">
+                <Sparkles className="size-4" />
               </span>
-              <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                Đơn giản cho mọi thế hệ
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Chữ rõ, nút to, không từ ngữ tài chính phức tạp — từ ba mẹ đến
-                anh chị em đều mở điện thoại dùng được ngay.
-              </p>
+              <div className="space-y-1">
+                <h3 className="font-display text-lg font-semibold text-foreground">
+                  Đơn giản cho mọi thế hệ
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Chữ rõ, nút to, không từ ngữ tài chính phức tạp — từ ba mẹ đến
+                  anh chị em đều mở điện thoại dùng được ngay.
+                </p>
+              </div>
             </div>
           </div>
-        </section>
+        </article>
 
-        {/* 3. Hành trình phiên bản (Changelog gọn) */}
-        <section className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-5 shadow-xs">
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-            Hành trình phiên bản
-          </h2>
+        {/* 3. Hành trình phiên bản (Changelog đường thời gian mảnh màu vàng đồng) */}
+        <section className="space-y-6">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-gold">
+              Nhật ký phát triển
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-foreground">
+              Hành trình phiên bản
+            </h2>
+          </div>
 
-          <ol className="relative border-l border-slate-200 dark:border-slate-800 ml-2.5 space-y-6">
+          <ol className="relative border-l border-accent-gold/55 ml-2 space-y-7">
             {CREATOR_CHANGELOG.map((item) => (
               <li key={item.version} className="pl-6 relative">
-                <span className="absolute -left-[7px] top-1.5 size-3.5 rounded-full border-2 border-white dark:border-slate-900 bg-primary shadow-xs" />
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold rounded-full bg-primary/10 text-primary px-2.5 py-0.5">
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[5px] top-1.5 size-2.5 rounded-full bg-accent-gold ring-4 ring-background"
+                />
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-mono text-[11px] font-semibold rounded-md border border-border bg-muted text-foreground px-2 py-0.5">
                       {item.version}
                     </span>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="font-display text-base sm:text-lg font-semibold text-foreground">
                       {item.title}
                     </h3>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-sm text-muted-foreground leading-relaxed">
                     {item.summary}
                   </p>
                 </div>
@@ -271,38 +280,36 @@ export default function AboutPage() {
         </section>
 
         {/* 4. Công nghệ xây dựng & Góp ý trực tiếp */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <Card className="rounded-3xl shadow-xs border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <CardContent className="p-6 space-y-4">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                Công nghệ xây dựng
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Thiết kế theo hướng gọn nhẹ, bền vững và tối ưu chi phí để duy
-                trì lâu dài cho cộng đồng.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {CREATOR_TECH_STACK.map((tech) => (
-                  <Badge
-                    key={tech}
-                    variant="secondary"
-                    className="rounded-full px-3 py-1 text-xs font-semibold"
-                  >
-                    {tech}
-                  </Badge>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+        <section className="space-y-8 pt-6 border-t border-border">
+          <div className="space-y-3">
+            <h2 className="font-display text-xl font-semibold text-foreground">
+              Công nghệ xây dựng
+            </h2>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Thiết kế theo hướng gọn nhẹ, bền vững và tối ưu chi phí để duy trì
+              lâu dài cho cộng đồng.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {CREATOR_TECH_STACK.map((tech) => (
+                <Badge key={tech} variant="default" className="px-2.5 py-1">
+                  {tech}
+                </Badge>
+              ))}
+            </div>
+          </div>
 
-          <Card className="rounded-3xl shadow-xs border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/35">
-            <CardContent className="p-6 space-y-4 flex flex-col justify-between h-full">
-              <div className="space-y-2">
-                <h2 className="text-lg font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-2">
-                  <MessageSquareHeart className="size-5 text-primary shrink-0" />
+          <Card className="relative overflow-hidden rounded-2xl border border-border bg-card p-0 gap-0">
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 w-[2px] bg-accent-gold"
+            />
+            <CardContent className="p-6 pl-7 space-y-4">
+              <div className="space-y-1.5">
+                <h2 className="font-display text-xl font-semibold text-foreground flex items-center gap-2">
+                  <MessageSquareHeart className="size-5 text-accent-gold shrink-0" />
                   Góp ý tính năng hoặc báo lỗi trực tiếp cho Huy
                 </h2>
-                <p className="text-xs sm:text-sm text-emerald-900/85 dark:text-emerald-200/85 leading-relaxed">
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   Mọi ý tưởng giúp trải nghiệm gia đình dễ dùng hơn đều được đọc
                   trực tiếp và ưu tiên cập nhật.
                 </p>
@@ -316,7 +323,7 @@ export default function AboutPage() {
                     rel="noopener noreferrer"
                     className={cn(
                       buttonVariants({ variant: "outline", size: "sm" }),
-                      "h-10 rounded-xl px-4 font-semibold bg-white dark:bg-slate-900"
+                      "h-10 rounded-xl px-4 font-medium bg-card"
                     )}
                   >
                     <GithubIcon className="size-4" />
@@ -326,7 +333,7 @@ export default function AboutPage() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </section>
       </main>
 
       <CreatorFooter />

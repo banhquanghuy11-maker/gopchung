@@ -17,8 +17,10 @@ import { toMonthYear } from "@/lib/finance/goalHelpers";
 import {
   computeMonthlySummaryData,
   renderSummaryCardBlob,
+  type SummaryCardTheme,
 } from "@/lib/summaryCard";
 import type { GoalMilestoneRow, LedgerEntryRow } from "@/types/database";
+import { cn } from "@/lib/utils";
 
 interface SummaryCardDialogProps {
   open: boolean;
@@ -49,6 +51,7 @@ export function SummaryCardDialog({
   const [selectedMonth, setSelectedMonth] = React.useState(() =>
     toMonthYear(new Date())
   );
+  const [cardTheme, setCardTheme] = React.useState<SummaryCardTheme>("cream");
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [imageBlob, setImageBlob] = React.useState<Blob | null>(null);
   const [rendering, setRendering] = React.useState(false);
@@ -83,7 +86,7 @@ export function SummaryCardDialog({
           memberNames,
           milestones,
         });
-        const blob = await renderSummaryCardBlob(data);
+        const blob = await renderSummaryCardBlob(data, { theme: cardTheme });
         if (cancelled) {
           return;
         }
@@ -118,6 +121,7 @@ export function SummaryCardDialog({
   }, [
     open,
     selectedMonth,
+    cardTheme,
     goalName,
     goalCategoryLabel,
     coverImage,
@@ -205,11 +209,53 @@ export function SummaryCardDialog({
                   setSelectedMonth(e.target.value);
                 }
               }}
-              className="h-10 rounded-xl border border-input bg-background px-3 text-sm font-semibold tabular-nums"
+              className="h-10 rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground tabular-nums"
             />
           </div>
 
-          <div className="relative mx-auto w-full max-w-[340px] aspect-[4/5] rounded-2xl border border-border bg-muted/40 overflow-hidden shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Tông màu thẻ ảnh
+            </span>
+            <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted p-1">
+              <button
+                type="button"
+                aria-pressed={cardTheme === "cream"}
+                onClick={() => setCardTheme("cream")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                  cardTheme === "cream"
+                    ? "bg-card text-foreground shadow-[0_1px_2px_rgba(22,22,20,0.06)]"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 rounded-full border border-[#B88A44] bg-[#FAF8F4]"
+                />
+                Kem ấm
+              </button>
+              <button
+                type="button"
+                aria-pressed={cardTheme === "forest"}
+                onClick={() => setCardTheme("forest")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+                  cardTheme === "forest"
+                    ? "bg-card text-foreground shadow-[0_1px_2px_rgba(22,22,20,0.06)]"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 rounded-full border border-[#D4A962] bg-[#134E3A]"
+                />
+                Xanh rừng
+              </button>
+            </div>
+          </div>
+
+          <div className="relative mx-auto w-full max-w-[340px] aspect-[4/5] rounded-2xl border border-border bg-muted/40 overflow-hidden">
             {rendering ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-muted/60 animate-pulse p-4 text-center">
                 <Loader2 className="size-6 animate-spin text-primary" />
@@ -226,7 +272,7 @@ export function SummaryCardDialog({
               <img
                 src={previewUrl}
                 alt={`Thẻ ảnh báo cáo ${goalName} tháng ${selectedMonth}`}
-                className="w-full h-full object-contain bg-white"
+                className="w-full h-full object-contain bg-card"
               />
             ) : null}
           </div>
@@ -238,7 +284,7 @@ export function SummaryCardDialog({
               variant="outline"
               disabled={rendering || !imageBlob}
               onClick={handleDownload}
-              className="h-12 text-sm font-bold rounded-xl"
+              className="h-11 text-sm font-medium rounded-xl"
             >
               <Download className="size-4" />
               Tải ảnh (.png)
@@ -248,7 +294,7 @@ export function SummaryCardDialog({
               size="lg"
               disabled={rendering || !imageBlob || sharing}
               onClick={handleShare}
-              className="h-12 text-sm font-bold rounded-xl shadow-sm shadow-primary/25"
+              className="h-11 text-sm font-semibold rounded-xl"
             >
               {sharing ? (
                 <Loader2 className="size-4 animate-spin" />

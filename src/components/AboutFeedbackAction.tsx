@@ -39,7 +39,7 @@ export function AboutFeedbackAction({ mailtoHref }: { mailtoHref: string }) {
           type="button"
           size="sm"
           onClick={() => setOpen(true)}
-          className="h-10 rounded-xl px-4 font-bold"
+          className="h-10 rounded-xl px-4 font-semibold"
         >
           <MessageSquareHeart className="size-4" />
           Góp ý / Báo lỗi
@@ -54,7 +54,7 @@ export function AboutFeedbackAction({ mailtoHref }: { mailtoHref: string }) {
       href={mailtoHref}
       className={cn(
         buttonVariants({ variant: "default", size: "sm" }),
-        "h-10 rounded-xl px-4 font-bold"
+        "h-10 rounded-xl px-4 font-semibold"
       )}
     >
       <Mail className="size-4" />

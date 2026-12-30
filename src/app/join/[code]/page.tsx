@@ -26,7 +26,7 @@ async function JoinContent({
 
   if (!isSupabaseConfigured()) {
     return (
-      <div className="max-w-md w-full rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center text-sm text-amber-900">
+      <div className="max-w-md w-full rounded-2xl border border-accent-gold/50 border-l-2 border-l-accent-gold bg-card p-6 text-center text-sm text-foreground">
         Chưa cấu hình kết nối Supabase.
       </div>
     );
@@ -43,16 +43,16 @@ async function JoinContent({
 
   if (!preview) {
     return (
-      <div className="max-w-md w-full rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-4 shadow-sm">
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-          <SearchX className="size-7" />
+      <div className="max-w-md w-full rounded-2xl border border-border bg-card p-8 text-center space-y-4">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
+          <SearchX className="size-6" />
         </div>
         <div className="space-y-1.5">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="font-display text-2xl font-semibold text-foreground">
             Liên kết mời không còn hiệu lực
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            Mã mời <strong className="font-mono">{code}</strong> không tồn tại
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Mã mời <strong className="font-mono text-foreground">{code}</strong> không tồn tại
             hoặc quỹ đã được lưu trữ. Bạn hãy hỏi lại người nhà nhé.
           </p>
         </div>
@@ -60,7 +60,7 @@ async function JoinContent({
           href={authData.user ? "/dashboard" : "/"}
           className={cn(
             buttonVariants({ size: "lg" }),
-            "w-full h-11 font-bold rounded-xl"
+            "w-full h-11 font-semibold rounded-xl"
           )}
         >
           <Home className="size-4" />
@@ -108,7 +108,7 @@ export default function JoinGoalPage({
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <Suspense
           fallback={
-            <div className="w-full max-w-md h-[460px] rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-pulse" />
+            <div className="w-full max-w-md h-[460px] rounded-2xl bg-card border border-border animate-pulse" />
           }
         >
           <JoinContent params={params} />

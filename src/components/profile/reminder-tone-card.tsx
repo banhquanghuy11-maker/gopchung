@@ -38,10 +38,10 @@ export function ReminderToneCard() {
   const tone = useReminderTone();
 
   return (
-    <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+    <Card id="reminder-tone" className="rounded-2xl scroll-mt-20">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
-          <MessageCircleHeart className="size-5 text-primary" />
+          <MessageCircleHeart className="size-5 text-accent-gold" />
           Lời nhắc &amp; Động lực tiết kiệm
         </CardTitle>
         <CardDescription>
@@ -60,15 +60,15 @@ export function ReminderToneCard() {
                 aria-pressed={active}
                 onClick={() => saveReminderTone(opt.value)}
                 className={cn(
-                  "rounded-xl border p-3 text-left transition-colors space-y-1",
+                  "rounded-xl border p-3.5 text-left transition-colors space-y-1",
                   active
-                    ? "border-primary bg-primary/10 ring-1 ring-primary/30"
+                    ? "border-primary bg-primary/8"
                     : "border-border bg-background/60 hover:bg-muted/60"
                 )}
               >
                 <p
                   className={cn(
-                    "text-sm font-bold",
+                    "text-sm font-semibold",
                     active ? "text-primary" : "text-foreground"
                   )}
                 >

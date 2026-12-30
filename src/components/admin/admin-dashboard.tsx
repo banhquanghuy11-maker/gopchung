@@ -184,8 +184,8 @@ function SignupsChart({ points }: { points: MonthlySignupPoint[] }) {
               y={padTop}
               width={barW}
               height={plotH}
-              rx={8}
-              className="fill-slate-100 dark:fill-slate-800/60"
+              rx={6}
+              className="fill-muted/70"
             />
             {pt.count > 0 && (
               <rect
@@ -193,8 +193,8 @@ function SignupsChart({ points }: { points: MonthlySignupPoint[] }) {
                 y={baseY - barH}
                 width={barW}
                 height={barH}
-                rx={8}
-                className="fill-emerald-500 dark:fill-emerald-400"
+                rx={6}
+                className="fill-primary"
               />
             )}
             <text
@@ -202,8 +202,8 @@ function SignupsChart({ points }: { points: MonthlySignupPoint[] }) {
               y={baseY - barH - 5}
               textAnchor="middle"
               fontSize="11"
-              fontWeight="700"
-              className="fill-slate-700 dark:fill-slate-200"
+              fontWeight="600"
+              className="fill-foreground tabular-nums"
             >
               {pt.count > 0 ? pt.count : ""}
             </text>
@@ -212,8 +212,8 @@ function SignupsChart({ points }: { points: MonthlySignupPoint[] }) {
               y={height - 8}
               textAnchor="middle"
               fontSize="12"
-              fontWeight="600"
-              className="fill-slate-600 dark:fill-slate-400"
+              fontWeight="500"
+              className="fill-muted-foreground"
             >
               {pt.label}
             </text>
@@ -491,11 +491,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent-gold">
             <ShieldCheck className="size-3.5" />
             Trung tâm Quản trị (Super Admin)
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-foreground">
             Điều hành CoNest
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground">
@@ -669,7 +669,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           </td>
                           <td className="px-4 py-3 text-center">
                             {u.hasPush ? (
-                              <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800 text-[11px]">
+                              <Badge variant="primary">
                                 Đã bật
                               </Badge>
                             ) : (
@@ -808,7 +808,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                   Chạy thử kiểm tra nhắc quỹ
                 </Button>
                 {dryRunResult && (
-                  <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-2 tabular-nums">
+                  <p className="text-xs font-medium text-foreground bg-muted/50 border border-border border-l-2 border-l-accent-gold rounded-xl px-3.5 py-2.5 tabular-nums">
                     Ngày {dryRunResult.day} ({dryRunResult.periodMonth}): khớp{" "}
                     {dryRunResult.matchedGoals} quỹ · sẽ gửi{" "}
                     {dryRunResult.wouldSend} nhắc · bỏ qua {dryRunResult.skipped}.
@@ -1005,19 +1005,19 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                 <CardTitle className="text-base">Xem trước thông báo</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/50 dark:bg-indigo-950/35 p-4 flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300">
+                <div className="rounded-2xl border border-border border-l-2 border-l-accent-gold bg-muted/45 p-4 flex items-start gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-accent-gold">
                     <Megaphone className="size-5" />
                   </span>
                   <div className="min-w-0 space-y-1">
-                    <p className="font-bold text-sm text-foreground">
+                    <p className="font-semibold text-sm text-foreground">
                       {bcTitle.trim() || "Tiêu đề thông báo hệ thống"}
                     </p>
                     <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
                       {bcBody.trim() ||
                         "Nội dung thông báo sẽ xuất hiện trong quả chuông và màn hình khóa (nếu bật Web Push)."}
                     </p>
-                    <p className="text-[11px] font-mono text-indigo-700 dark:text-indigo-300 pt-1">
+                    <p className="text-[11px] font-mono text-primary pt-1">
                       Đích mở: {bcLink || "/dashboard"}
                     </p>
                   </div>

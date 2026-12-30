@@ -2384,13 +2384,13 @@ export function SimpleGoalView({
                     submitKeyRef.current = null;
                   }}
                   className={cn(
-                    "h-9 rounded-lg text-xs font-bold transition-colors px-2",
+                    "h-9 rounded-lg text-xs font-semibold transition-colors px-2",
                     recordMode === tab.id
                       ? tab.id === "INTEREST"
-                        ? "bg-teal-600 text-white shadow-xs"
+                        ? "bg-accent-gold text-[#111110]"
                         : tab.id === "EXPENSE"
-                          ? "bg-orange-600 text-white shadow-xs"
-                          : "bg-white dark:bg-slate-800 text-foreground shadow-xs"
+                          ? "bg-destructive text-primary-foreground"
+                          : "bg-card text-foreground border border-border/80"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -2452,7 +2452,7 @@ export function SimpleGoalView({
 
             {recordMode === "CONTRIBUTION" &&
               (hasBankAccount && vietQrUrl ? (
-              <div className="rounded-2xl border border-primary/25 bg-emerald-50/50 dark:bg-emerald-950/30 p-3.5 space-y-3">
+              <div className="rounded-2xl border border-border bg-muted/45 p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold text-primary flex items-center gap-1.5">
                     <QrCode className="size-4" />
@@ -2668,11 +2668,11 @@ export function SimpleGoalView({
                 type="submit"
                 disabled={submitting || amount < 1000}
                 className={cn(
-                  "h-11 px-6 text-base font-bold",
+                  "h-11 px-6 text-sm font-semibold",
                   recordMode === "INTEREST" &&
-                    "bg-teal-600 hover:bg-teal-700 text-white",
+                    "bg-accent-gold hover:bg-accent-gold/90 text-[#111110]",
                   recordMode === "EXPENSE" &&
-                    "bg-orange-600 hover:bg-orange-700 text-white"
+                    "bg-destructive hover:bg-destructive/90 text-primary-foreground"
                 )}
               >
                 {submitting ? (
@@ -2845,12 +2845,12 @@ export function SimpleGoalView({
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="rounded-2xl border border-primary/25 bg-emerald-50/70 dark:bg-emerald-950/40 p-4 space-y-3">
-              <p className="text-xs font-bold text-primary flex items-center gap-1.5">
+            <div className="rounded-2xl border border-border bg-muted/45 p-4 space-y-3">
+              <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
                 <Link2 className="size-4" />
                 Link mời 1 chạm (Khuyên dùng)
               </p>
-              <div className="rounded-xl border border-border bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-mono text-foreground break-all select-all">
+              <div className="rounded-xl border border-border bg-card px-3 py-2.5 text-xs font-mono text-foreground break-all select-all">
                 {inviteLink}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2858,7 +2858,7 @@ export function SimpleGoalView({
                   type="button"
                   size="lg"
                   onClick={handleCopyInviteLink}
-                  className="h-11 text-sm font-bold"
+                  className="h-11 text-sm font-semibold"
                 >
                   {copiedLink ? (
                     <>
@@ -2877,7 +2877,7 @@ export function SimpleGoalView({
                   variant="outline"
                   size="lg"
                   onClick={handleShareInviteLink}
-                  className="h-11 text-sm font-bold bg-white dark:bg-slate-800"
+                  className="h-11 text-sm font-medium bg-card"
                 >
                   <Share2 className="size-4" />
                   Chia sẻ ngay

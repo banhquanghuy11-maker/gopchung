@@ -59,7 +59,7 @@ export function ResetPasswordForm() {
   };
 
   return (
-    <Card className="rounded-2xl shadow-sm">
+    <Card className="rounded-2xl">
       <CardContent className="p-5 sm:p-6 space-y-5">
         {errorMessage && (
           <div
@@ -123,7 +123,7 @@ export function ResetPasswordForm() {
           <Button
             type="submit"
             disabled={loading}
-            className="w-full h-10 font-semibold"
+            className="w-full h-11 font-semibold rounded-xl"
           >
             {loading ? (
               <>

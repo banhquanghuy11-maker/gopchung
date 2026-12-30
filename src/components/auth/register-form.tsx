@@ -42,13 +42,13 @@ export function RegisterForm({
 
   if (state.status === "success") {
     return (
-      <Card className="rounded-2xl shadow-sm border-primary/25">
+      <Card className="rounded-2xl border-primary/30">
         <CardContent className="p-6 text-center space-y-4">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-border bg-muted text-primary">
             <CheckCircle2 className="size-6" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-lg font-bold text-foreground">
+            <h2 className="font-display text-xl font-semibold text-foreground">
               Kiểm tra hộp thư của bạn
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -59,7 +59,7 @@ export function RegisterForm({
             href={loginHref}
             className={cn(
               buttonVariants({ variant: "default" }),
-              "w-full h-10 font-semibold"
+              "w-full h-11 font-semibold rounded-xl"
             )}
           >
             Đi đến trang Đăng nhập
@@ -70,12 +70,12 @@ export function RegisterForm({
   }
 
   return (
-    <Card className="rounded-2xl shadow-sm">
+    <Card className="rounded-2xl">
       <CardContent className="p-5 sm:p-6 space-y-5">
         {!supabaseConfigured && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1 leading-relaxed">
+          <div className="rounded-xl border border-accent-gold/50 border-l-2 border-l-accent-gold bg-accent-gold/[0.08] p-3.5 text-xs text-foreground space-y-1 leading-relaxed">
             <p className="font-semibold flex items-center gap-1.5">
-              <AlertCircle className="size-4 text-amber-600 shrink-0" />
+              <AlertCircle className="size-4 text-accent-gold shrink-0" />
               Chưa kết nối Supabase
             </p>
             <p>
@@ -214,7 +214,7 @@ export function RegisterForm({
           <Button
             type="submit"
             disabled={isPending}
-            className="w-full h-10 font-semibold shadow-sm shadow-primary/20"
+            className="w-full h-11 font-semibold rounded-xl"
           >
             {isPending ? (
               <>

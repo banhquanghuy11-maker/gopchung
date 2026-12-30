@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  Bell,
   BookOpen,
   Calculator,
   Camera,
@@ -17,10 +18,13 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  MessageCircleHeart,
   MessageSquareHeart,
+  Moon,
   Save,
   ShieldCheck,
   Smartphone,
+  Sun,
   Trash2,
   UserCircle2,
 } from "lucide-react";
@@ -33,7 +37,9 @@ import { BadgeList } from "@/components/badge-list";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { SignOutButton } from "@/components/SignOutButton";
 import { UserAvatar } from "@/components/UserAvatar";
-import { Money } from "@/components/PrivacyProvider";
+import { Money, usePrivacy } from "@/components/PrivacyProvider";
+import { useTheme } from "@/components/ThemeProvider";
+import { useReminderTone } from "@/components/SavingsInsight";
 import { useGuide } from "@/components/GuideProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -118,8 +124,36 @@ export function ProfileWorkspace({
   const router = useRouter();
   const toast = useToast();
   const { openOnboarding, openInstallGuide } = useGuide();
+  const { theme, toggleTheme } = useTheme();
+  const { hideAmounts, toggleHideAmounts } = usePrivacy();
+  const reminderTone = useReminderTone();
+  const [activeTab, setActiveTab] = React.useState<"journey" | "settings">(
+    "journey"
+  );
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const [isAdmin, setIsAdmin] = React.useState(false);
+
+  const hasDistinction =
+    stats.badges.length > 0 ||
+    goals.some((g) => g.role === "OWNER" || g.role === "TREASURER");
+
+  const jumpToSettingsSection = React.useCallback((sectionId: string) => {
+    setActiveTab("settings");
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        document
+          .getElementById(sectionId)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    });
+  }, []);
+
+  const reminderToneLabel =
+    reminderTone === "warm"
+      ? "Ấm áp"
+      : reminderTone === "practical"
+        ? "Thực tế"
+        : "Đang tắt";
 
   React.useEffect(() => {
     let cancelled = false;
@@ -303,27 +337,45 @@ export function ProfileWorkspace({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Thẻ đầu trang hồ sơ hiện đại */}
-      <Card className="overflow-hidden rounded-3xl p-0 gap-0 shadow-sm border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="h-24 sm:h-28 bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600" />
+    <div className="space-y-6">
+      {/* Thẻ đầu trang hồ sơ Warm Editorial */}
+      <Card className="overflow-hidden rounded-2xl p-0 gap-0 border border-border bg-card">
+        <div className="relative h-24 sm:h-28 bg-[#134E3A] dark:bg-[#16362B]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,169,98,0.22),transparent_60%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#D4A962]/60 to-transparent"
+          />
+        </div>
         <CardContent className="px-5 sm:px-7 pb-6">
           <div className="-mt-12 sm:-mt-14 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4">
-              {/* Avatar lớn + nút máy ảnh */}
+              {/* Avatar lớn với viền kép cực mảnh (nền --card + vòng vàng đồng mỏng khi có badge/vai trò) */}
               <div className="relative w-fit">
-                <UserAvatar
-                  userId={userId}
-                  name={initialFullName || email}
-                  avatarUrl={avatarUrl}
-                  size="xl"
-                  className="ring-4 ring-white dark:ring-slate-900 shadow-md"
-                />
+                <div
+                  className={cn(
+                    "rounded-full bg-card p-[3px]",
+                    hasDistinction
+                      ? "ring-1 ring-accent-gold/75"
+                      : "ring-1 ring-border"
+                  )}
+                >
+                  <UserAvatar
+                    userId={userId}
+                    name={initialFullName || email}
+                    avatarUrl={avatarUrl}
+                    size="xl"
+                    className="border-0"
+                  />
+                </div>
                 <label
                   htmlFor="avatar-upload"
                   title="Đổi ảnh đại diện"
                   className={cn(
-                    "absolute bottom-0 right-0 flex size-8 sm:size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-2 ring-white dark:ring-slate-900 cursor-pointer hover:bg-primary/90 transition-colors",
+                    "absolute bottom-0.5 right-0.5 flex size-8 sm:size-9 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card cursor-pointer hover:bg-[color-mix(in_srgb,var(--primary),#000_14%)] transition-colors",
                     uploadingAvatar && "pointer-events-none opacity-70"
                   )}
                 >
@@ -345,17 +397,15 @@ export function ProfileWorkspace({
 
               <div className="space-y-1 pb-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-foreground">
                     {initialFullName || email}
                   </h1>
                   {initialNickname && (
-                    <Badge className="bg-emerald-100 text-emerald-900 border border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-200 dark:border-emerald-800 font-semibold">
-                      {initialNickname}
-                    </Badge>
+                    <Badge variant="gold">{initialNickname}</Badge>
                   )}
                 </div>
                 {initialBio ? (
-                  <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md leading-relaxed">
+                  <p className="text-sm text-muted-foreground max-w-md leading-relaxed">
                     {initialBio}
                   </p>
                 ) : (
@@ -385,39 +435,39 @@ export function ProfileWorkspace({
       </Card>
 
       {/* Thẻ thống kê cá nhân & huy hiệu cột mốc */}
-      <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+      <Card className="rounded-2xl">
         <CardContent className="p-5 sm:p-6 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/70 p-4 space-y-0.5">
-              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
+            <div className="pb-3.5 sm:pb-0 sm:pr-5 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 Tổng đã đóng góp
               </p>
-              <p className="text-xl sm:text-2xl font-bold text-emerald-950 dark:text-emerald-100 tabular-nums">
+              <p className="font-display text-2xl font-semibold text-primary tabular-nums">
                 <Money amount={stats.totalContributed} />
               </p>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-4 space-y-0.5">
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+            <div className="py-3.5 sm:py-0 sm:px-5 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 Số quỹ đang tham gia
               </p>
-              <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              <p className="font-display text-2xl font-semibold text-foreground tabular-nums">
                 {goals.length} quỹ
               </p>
             </div>
 
-            <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-4 space-y-0.5">
-              <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+            <div className="pt-3.5 sm:pt-0 sm:pl-5 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
                 Số lần đóng góp
               </p>
-              <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              <p className="font-display text-2xl font-semibold text-foreground tabular-nums">
                 {stats.contributionCount} lần
               </p>
             </div>
           </div>
 
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="space-y-2.5 border-t border-border pt-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
               Huy hiệu đạt được ({stats.badges.length})
             </p>
             <BadgeList badges={stats.badges} />
@@ -425,88 +475,102 @@ export function ProfileWorkspace({
         </CardContent>
       </Card>
 
-      {/* Bố cục 2 tab gọn */}
-      <Tabs defaultValue="journey" className="space-y-4">
-        <TabsList className="h-11 sm:h-10 p-1 w-full sm:w-auto">
-          <TabsTrigger value="journey" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
-            Hành trình của tôi
-          </TabsTrigger>
-          <TabsTrigger value="settings" className="flex-1 sm:flex-none px-4 text-sm font-semibold">
-            Cài đặt &amp; Bảo mật
-          </TabsTrigger>
-        </TabsList>
+      {/* Bố cục 2 tab gạch chân biên tập */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "journey" | "settings")}
+        className="space-y-5"
+      >
+        <div className="border-b border-border">
+          <TabsList variant="line" className="h-auto p-0 gap-6">
+            <TabsTrigger
+              value="journey"
+              className="px-0 pb-3 pt-1 text-sm font-semibold data-active:text-primary after:bg-accent-gold group-data-horizontal/tabs:after:bottom-[-1px]"
+            >
+              Hành trình của tôi
+            </TabsTrigger>
+            <TabsTrigger
+              value="settings"
+              className="px-0 pb-3 pt-1 text-sm font-semibold data-active:text-primary after:bg-accent-gold group-data-horizontal/tabs:after:bottom-[-1px]"
+            >
+              Cài đặt &amp; Bảo mật
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Tab 1: Hành trình của tôi */}
-        <TabsContent value="journey" className="mt-0 space-y-4">
-          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+        <TabsContent value="journey" className="mt-0 space-y-5">
+          <Card className="rounded-2xl overflow-hidden pb-0">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base sm:text-lg">
+              <CardTitle className="text-lg">
                 Các quỹ đang tham gia ({goals.length})
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="px-0">
               {goals.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
+                <p className="py-8 px-5 text-center text-sm text-muted-foreground border-t border-border/70">
                   Bạn chưa tham gia quỹ nào.
                 </p>
               ) : (
-                goals.map((g) => (
-                  <Link
-                    key={g.goalId}
-                    href={`/goals/${g.goalId}`}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 hover:border-primary/40 hover:bg-emerald-50/30 dark:hover:bg-emerald-950/30 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={resolveGoalCover(g.coverImage, g.category)}
-                        alt={g.name}
-                        className="h-12 w-16 rounded-lg object-cover bg-slate-200 dark:bg-slate-800 shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors truncate">
-                          {g.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {ROLE_LABELS[g.role]}
-                        </p>
+                <div className="divide-y divide-border/70 border-t border-border/70">
+                  {goals.map((g) => (
+                    <Link
+                      key={g.goalId}
+                      href={`/goals/${g.goalId}`}
+                      className="group flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-muted/35 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveGoalCover(g.coverImage, g.category)}
+                          alt={g.name}
+                          className="h-11 w-16 rounded-lg object-cover bg-muted shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors truncate">
+                            {g.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {ROLE_LABELS[g.role]}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0 text-right tabular-nums">
-                      <div>
-                        <p className="text-sm font-bold text-primary">
-                          <Money amount={g.contributedTotal} />
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          đã xác nhận
-                        </p>
+                      <div className="flex items-center gap-2 shrink-0 text-right tabular-nums">
+                        <div>
+                          <p className="text-sm font-semibold text-primary">
+                            <Money amount={g.contributedTotal} />
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            đã xác nhận
+                          </p>
+                        </div>
+                        <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                       </div>
-                      <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary" />
-                    </div>
-                  </Link>
-                ))
+                    </Link>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+          <Card className="rounded-2xl overflow-hidden pb-0">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base sm:text-lg">
+              <CardTitle className="text-lg">
                 Đóng góp gần nhất của bạn
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="px-0">
               {recentEntries.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
+                <p className="py-8 px-5 text-center text-sm text-muted-foreground border-t border-border/70">
                   Chưa có khoản đóng góp nào.
                 </p>
               ) : (
-                <div className="divide-y divide-border/60">
+                <div className="divide-y divide-border/70 border-t border-border/70">
                   {recentEntries.map((entry) => (
                     <div
                       key={entry.id}
-                      className="py-3 flex items-start justify-between gap-3"
+                      className="px-5 py-3.5 flex items-start justify-between gap-3"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-sm font-semibold text-foreground truncate">
@@ -530,13 +594,8 @@ export function ProfileWorkspace({
                                 ? "default"
                                 : entry.status === "REJECTED"
                                   ? "destructive"
-                                  : "secondary"
+                                  : "gold"
                             }
-                            className={cn(
-                              "text-[10px] h-5",
-                              entry.status === "PENDING" &&
-                                "bg-amber-100 text-amber-900 border border-amber-300"
-                            )}
                           >
                             {LEDGER_STATUS_LABELS[entry.status]}
                           </Badge>
@@ -544,12 +603,12 @@ export function ProfileWorkspace({
                       </div>
                       <span
                         className={cn(
-                          "text-sm font-bold tabular-nums shrink-0",
+                          "text-sm font-semibold tabular-nums shrink-0",
                           entry.status === "REJECTED"
                             ? "line-through text-muted-foreground"
                             : entry.amount >= 0
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-rose-600 dark:text-rose-400"
+                              ? "text-primary"
+                              : "text-destructive"
                         )}
                       >
                         <Money
@@ -566,11 +625,11 @@ export function ProfileWorkspace({
         </TabsContent>
 
         {/* Tab 2: Cài đặt & Bảo mật */}
-        <TabsContent value="settings" className="mt-0 space-y-4">
+        <TabsContent value="settings" className="mt-0 space-y-5">
           <PushSettingsCard />
           <ReminderToneCard />
 
-          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+          <Card className="rounded-2xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg flex items-center gap-2">
                 <UserCircle2 className="size-5 text-primary" />
@@ -665,7 +724,7 @@ export function ProfileWorkspace({
                 <Button
                   type="submit"
                   disabled={savingName}
-                  className="w-full sm:w-auto h-11 px-6 font-bold rounded-xl"
+                  className="w-full sm:w-auto h-11 px-6 font-semibold rounded-xl"
                 >
                   {savingName ? (
                     <>
@@ -683,7 +742,7 @@ export function ProfileWorkspace({
             </CardContent>
           </Card>
 
-          <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800">
+          <Card className="rounded-2xl">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg flex items-center gap-2">
                 <KeyRound className="size-5 text-primary" />
@@ -764,7 +823,7 @@ export function ProfileWorkspace({
                 <Button
                   type="submit"
                   disabled={savingPassword}
-                  className="w-full sm:w-auto h-11 px-6 font-bold rounded-xl"
+                  className="w-full sm:w-auto h-11 px-6 font-semibold rounded-xl"
                 >
                   {savingPassword ? (
                     <>
@@ -784,105 +843,219 @@ export function ProfileWorkspace({
         </TabsContent>
       </Tabs>
 
-      {/* Trợ giúp & Cài đặt ứng dụng */}
-      <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden">
-        <CardContent className="p-0 divide-y divide-border/70">
-          <button
-            type="button"
-            onClick={openOnboarding}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <BookOpen className="size-4" />
+      {/* Nhóm Cài đặt nhanh kiểu list iOS cao cấp */}
+      <section className="space-y-2.5">
+        <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+          Cài đặt nhanh
+        </p>
+        <Card className="rounded-2xl overflow-hidden py-0 gap-0">
+          <CardContent className="p-0 divide-y divide-border/70">
+            {/* Dark Mode */}
+            <div className="px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3">
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                  {theme === "dark" ? (
+                    <Sun className="size-4 text-accent-gold" />
+                  ) : (
+                    <Moon className="size-4 text-primary" />
+                  )}
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Giao diện tối (Dark Mode)
+                </span>
               </span>
-              <span className="text-sm font-semibold text-foreground">
-                Xem lại hướng dẫn sử dụng
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-          </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={theme === "dark"}
+                aria-label="Bật hoặc tắt giao diện tối"
+                onClick={toggleTheme}
+                className={cn(
+                  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  theme === "dark" ? "bg-primary" : "bg-muted border border-border"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block size-4.5 transform rounded-full bg-card shadow-xs transition-transform",
+                    theme === "dark" ? "translate-x-5.5" : "translate-x-0.5"
+                  )}
+                />
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={openInstallGuide}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Smartphone className="size-4" />
+            {/* Ẩn tiền (Privacy Mode) */}
+            <div className="px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3">
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  {hideAmounts ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Ẩn số tiền nhạy cảm
+                </span>
               </span>
-              <span className="text-sm font-semibold text-foreground">
-                Hướng dẫn cài app lên điện thoại
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-          </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hideAmounts}
+                aria-label="Bật hoặc tắt chế độ ẩn số tiền"
+                onClick={toggleHideAmounts}
+                className={cn(
+                  "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  hideAmounts ? "bg-primary" : "bg-muted border border-border"
+                )}
+              >
+                <span
+                  className={cn(
+                    "inline-block size-4.5 transform rounded-full bg-card shadow-xs transition-transform",
+                    hideAmounts ? "translate-x-5.5" : "translate-x-0.5"
+                  )}
+                />
+              </button>
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setFeedbackOpen(true)}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <MessageSquareHeart className="size-4" />
-              </span>
-              <span className="text-sm font-semibold text-foreground">
-                Góp ý / Báo lỗi
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-          </button>
-
-          <Link
-            href="/"
-            className="md:hidden w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Calculator className="size-4" />
-              </span>
-              <span className="text-sm font-semibold text-foreground">
-                Tính nhanh mục tiêu ước mơ
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-          </Link>
-
-          <Link
-            href="/about"
-            className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
-          >
-            <span className="flex items-center gap-3 min-w-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Info className="size-4" />
-              </span>
-              <span className="text-sm font-semibold text-foreground">
-                Về CoNest &amp; Tác giả ({CREATOR.appVersion})
-              </span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-          </Link>
-
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left bg-indigo-50/60 dark:bg-indigo-950/30 hover:bg-indigo-100/60 dark:hover:bg-indigo-950/50 transition-colors"
+            {/* Thông báo đẩy */}
+            <button
+              type="button"
+              onClick={() => jumpToSettingsSection("push-settings")}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
             >
               <span className="flex items-center gap-3 min-w-0">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300">
-                  <ShieldCheck className="size-4" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  <Bell className="size-4" />
                 </span>
-                <span className="text-sm font-bold text-indigo-900 dark:text-indigo-200">
-                  Trung tâm Quản trị (Admin)
+                <span className="text-sm font-medium text-foreground">
+                  Thông báo đẩy
                 </span>
               </span>
-              <ChevronRight className="size-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+            </button>
+
+            {/* Lời nhắc tiết kiệm */}
+            <button
+              type="button"
+              onClick={() => jumpToSettingsSection("reminder-tone")}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-accent-gold">
+                  <MessageCircleHeart className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Lời nhắc tiết kiệm
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+                <span>{reminderToneLabel}</span>
+                <ChevronRight className="size-4" />
+              </span>
+            </button>
+
+            {/* Hướng dẫn */}
+            <button
+              type="button"
+              onClick={openOnboarding}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  <BookOpen className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Hướng dẫn sử dụng
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={openInstallGuide}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  <Smartphone className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Hướng dẫn cài app lên điện thoại
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+            </button>
+
+            {/* Góp ý / Báo lỗi */}
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  <MessageSquareHeart className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Góp ý / Báo lỗi
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+            </button>
+
+            <Link
+              href="/"
+              className="md:hidden w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  <Calculator className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Tính nhanh mục tiêu ước mơ
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
             </Link>
-          )}
-        </CardContent>
-      </Card>
+
+            {/* Về CoNest & Tác giả */}
+            <Link
+              href="/about"
+              className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-primary">
+                  <Info className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  Về CoNest &amp; Tác giả ({CREATOR.appVersion})
+                </span>
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+            </Link>
+
+            {/* Trung tâm Quản trị (Admin) */}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="w-full px-5 py-3.5 min-h-[52px] flex items-center justify-between gap-3 text-left bg-accent-gold/[0.06] hover:bg-accent-gold/[0.12] transition-colors"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent-gold/45 bg-accent-gold/12 text-[#8A6325] dark:text-accent-gold">
+                    <ShieldCheck className="size-4" />
+                  </span>
+                  <span className="text-sm font-semibold text-foreground">
+                    Trung tâm Quản trị (Admin)
+                  </span>
+                </span>
+                <ChevronRight className="size-4 text-accent-gold shrink-0" />
+              </Link>
+            )}
+          </CardContent>
+        </Card>
+      </section>
 
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 

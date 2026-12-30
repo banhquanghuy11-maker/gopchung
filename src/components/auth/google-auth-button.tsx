@@ -55,7 +55,7 @@ export function GoogleAuthButton({
       variant="outline"
       disabled={disabled || loading}
       onClick={handleGoogleSignIn}
-      className="w-full h-10 bg-card font-semibold text-foreground hover:bg-muted/70"
+      className="w-full h-11 rounded-xl border-border bg-card font-medium text-foreground hover:bg-muted"
     >
       {loading ? (
         <Loader2 className="size-4 animate-spin" />

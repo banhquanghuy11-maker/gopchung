@@ -42,13 +42,13 @@ export function InstallInstructionsBlock({
 
   if (pwa.isStandalone) {
     return (
-      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/90 dark:bg-emerald-950/50 p-4 sm:p-5 flex items-start gap-3">
-        <CheckCircle2 className="size-6 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+      <div className="rounded-2xl border border-border border-l-2 border-l-primary bg-muted/45 p-4 sm:p-5 flex items-start gap-3">
+        <CheckCircle2 className="size-5 text-primary shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <p className="font-bold text-sm sm:text-base text-emerald-950 dark:text-emerald-100">
+          <p className="font-semibold text-sm sm:text-base text-foreground">
             Bạn đã cài CoNest lên máy rồi — sẵn sàng sử dụng!
           </p>
-          <p className="text-xs sm:text-sm text-emerald-800/90 dark:text-emerald-300/90 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             Mở thẳng từ biểu tượng ngoài màn hình chính để xem quỹ và quét
             VietQR nhanh hơn nhé.
           </p>
@@ -59,30 +59,30 @@ export function InstallInstructionsBlock({
 
   if (pwa.isInAppBrowser) {
     return (
-      <div className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/50 p-4 space-y-3">
+      <div className="rounded-2xl border border-accent-gold/55 border-l-2 border-l-accent-gold bg-accent-gold/[0.08] p-4 space-y-3">
         <div className="flex items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-200/80 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent-gold/40 bg-card text-accent-gold">
             <ExternalLink className="size-4" />
           </span>
           <div className="space-y-0.5">
-            <p className="font-bold text-sm text-amber-950 dark:text-amber-100">
+            <p className="font-semibold text-sm text-foreground">
               Bạn đang mở trong trình duyệt Zalo / Facebook
             </p>
-            <p className="text-xs text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Để cài CoNest thành ứng dụng trên màn hình chính, hãy chuyển sang
               trình duyệt gốc trước nhé:
             </p>
           </div>
         </div>
 
-        <ol className="space-y-2 text-xs sm:text-sm text-amber-950 dark:text-amber-100 pl-1">
+        <ol className="space-y-2 text-xs sm:text-sm text-foreground pl-1">
           <li className="flex items-center gap-2.5">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-300/80 dark:bg-amber-800 font-bold text-xs">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-accent-gold/50 bg-card font-semibold text-xs text-foreground">
               1
             </span>
             <span className="flex items-center gap-1 flex-wrap">
               Bấm biểu tượng{" "}
-              <span className="inline-flex items-center gap-0.5 rounded-md bg-white/80 dark:bg-slate-800 px-1.5 py-0.5 font-bold border border-amber-300 dark:border-amber-700">
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-card px-1.5 py-0.5 font-semibold border border-border">
                 <MoreHorizontal className="size-3.5" />
                 ...
               </span>{" "}
@@ -90,7 +90,7 @@ export function InstallInstructionsBlock({
             </span>
           </li>
           <li className="flex items-center gap-2.5">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-300/80 dark:bg-amber-800 font-bold text-xs">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-accent-gold/50 bg-card font-semibold text-xs text-foreground">
               2
             </span>
             <span>
@@ -104,12 +104,12 @@ export function InstallInstructionsBlock({
 
   if (pwa.canPromptInstall) {
     return (
-      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 p-4 sm:p-5 space-y-3 text-center">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm shadow-primary/25">
-          <Smartphone className="size-6" />
+      <div className="rounded-2xl border border-border bg-muted/45 p-4 sm:p-5 space-y-3 text-center">
+        <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-border bg-card text-primary">
+          <Smartphone className="size-5" />
         </div>
         <div className="space-y-1">
-          <p className="font-bold text-base text-foreground">
+          <p className="font-display font-semibold text-base text-foreground">
             Sẵn sàng cài đặt 1 chạm
           </p>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -122,9 +122,9 @@ export function InstallInstructionsBlock({
           size="lg"
           disabled={installing}
           onClick={handleNativeInstall}
-          className="w-full h-12 text-base font-bold rounded-xl shadow-md shadow-primary/25"
+          className="w-full h-11 text-sm sm:text-base font-semibold rounded-xl"
         >
-          <Download className="size-5" />
+          <Download className="size-4" />
           Cài đặt CoNest ngay (1 chạm)
         </Button>
       </div>
@@ -176,7 +176,7 @@ export function InstallInstructionsBlock({
         </ol>
 
         {pwa.isIosNonSafari && (
-          <p className="rounded-xl border border-amber-300/80 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+          <p className="rounded-xl border border-accent-gold/50 border-l-2 border-l-accent-gold bg-accent-gold/[0.08] px-3 py-2 text-xs text-foreground leading-relaxed">
             Lưu ý: Bạn đang dùng trình duyệt khác (như Chrome) trên iPhone — hãy
             mở trang này bằng <strong>Safari</strong> để cài được app đầy đủ
             nhất.

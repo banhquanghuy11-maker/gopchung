@@ -25,28 +25,29 @@ export const metadata: Metadata = {
 function BudgetSkeleton() {
   return (
     <div className="min-h-dvh flex flex-col bg-background">
-      <div className="h-16 border-b border-border bg-card/80" />
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 space-y-5 animate-pulse">
+      <div className="h-14 sm:h-16 border-b border-border bg-background/85" />
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-pulse">
         <div className="space-y-2">
           <div className="h-8 w-52 rounded-xl bg-muted" />
           <div className="h-4 w-72 max-w-full rounded-lg bg-muted/70" />
         </div>
-        <div className="h-44 rounded-2xl border border-border bg-card p-6 flex flex-col items-center justify-center gap-3">
-          <div className="h-6 w-48 rounded-full bg-muted" />
-          <div className="h-11 w-56 rounded-xl bg-muted" />
+        <div className="h-48 rounded-2xl border border-border bg-card p-6 space-y-4">
+          <div className="h-4 w-44 rounded-lg bg-muted" />
+          <div className="h-12 w-56 rounded-xl bg-muted" />
+          <div className="h-1.5 w-full rounded-full bg-muted" />
           <div className="h-4 w-64 max-w-full rounded-lg bg-muted/70" />
         </div>
         <div className="h-48 rounded-2xl border border-border bg-card p-5 space-y-4">
           <div className="h-5 w-48 rounded-lg bg-muted" />
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="h-11 rounded-lg bg-muted" />
-            <div className="h-11 rounded-lg bg-muted" />
-            <div className="h-11 rounded-lg bg-muted" />
+            <div className="h-11 rounded-xl bg-muted" />
+            <div className="h-11 rounded-xl bg-muted" />
+            <div className="h-11 rounded-xl bg-muted" />
           </div>
         </div>
         <div className="h-56 rounded-2xl border border-border bg-card p-5 space-y-3">
           <div className="h-5 w-52 rounded-lg bg-muted" />
-          <div className="h-11 rounded-lg bg-muted" />
+          <div className="h-12 rounded-xl bg-muted" />
           <div className="h-12 rounded-lg bg-muted/70" />
           <div className="h-12 rounded-lg bg-muted/70" />
         </div>
@@ -182,13 +183,13 @@ async function BudgetContent() {
         avatarUrl={profile?.avatar_url ?? null}
       />
 
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10 space-y-5">
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 sm:py-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12 space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-foreground">
             Chi tiêu của tôi
           </h1>
           <p className="text-sm text-muted-foreground">
-            Tính gọn xem hôm nay bạn còn tiêu được bao nhiêu mỗi ngày.
+            Sổ theo dõi riêng tư giúp bạn cân đối hạn mức chi tiêu mỗi ngày.
           </p>
         </div>
 

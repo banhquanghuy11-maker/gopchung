@@ -29,13 +29,13 @@ async function AdminPageContent() {
     "Admin";
 
   return (
-    <div className="min-h-dvh flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-dvh flex flex-col bg-background">
       <AppNav
         userId={admin.user.id}
         displayName={displayName}
         avatarUrl={profile?.avatar_url ?? null}
       />
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-12">
         <AdminDashboard currentAdminId={admin.user.id} />
       </main>
     </div>
@@ -46,7 +46,7 @@ export default function AdminPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-slate-50 dark:bg-slate-950" />
+        <div className="min-h-dvh bg-background" />
       }
     >
       <AdminPageContent />

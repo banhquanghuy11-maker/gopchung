@@ -29,10 +29,15 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-14">
+      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            <div className="inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <span aria-hidden="true" className="h-px w-5 bg-accent-gold" />
+              <span>CoNest</span>
+              <span aria-hidden="true" className="h-px w-5 bg-accent-gold" />
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.02em] text-foreground leading-tight">
               {title}
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -43,7 +48,7 @@ export function AuthShell({ title, subtitle, children }: AuthShellProps) {
           {children}
 
           <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground text-center">
-            <ShieldCheck className="size-4 text-primary shrink-0" />
+            <ShieldCheck className="size-4 text-accent-gold shrink-0" />
             <span>
               Chi tiêu cá nhân luôn được giữ riêng tư, chỉ mình bạn thấy.
             </span>

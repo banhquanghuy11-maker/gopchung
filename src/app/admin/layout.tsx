@@ -12,16 +12,16 @@ async function AdminGate({ children }: { children: React.ReactNode }) {
 
 function AdminGateSkeleton() {
   return (
-    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 p-6 animate-pulse">
+    <div className="min-h-dvh bg-background p-6 animate-pulse">
       <div className="mx-auto max-w-6xl space-y-5">
-        <div className="h-12 w-64 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-12 w-64 rounded-2xl bg-muted" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-24 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          <div className="h-24 rounded-2xl bg-muted" />
+          <div className="h-24 rounded-2xl bg-muted" />
+          <div className="h-24 rounded-2xl bg-muted" />
+          <div className="h-24 rounded-2xl bg-muted" />
         </div>
-        <div className="h-72 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-72 rounded-2xl bg-muted" />
       </div>
     </div>
   );

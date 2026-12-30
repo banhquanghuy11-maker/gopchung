@@ -122,16 +122,16 @@ export function OnboardingModal({
         <div className="px-5 sm:px-6 pb-5 pt-2 min-h-[340px] flex flex-col justify-between">
           {step === 0 && (
             <div className="space-y-4">
-              <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700">
+              <div className="relative h-40 w-full overflow-hidden rounded-2xl bg-[#134E3A]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/covers/house.png"
                   alt="Chào mừng đến với CoNest"
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                <div className="absolute bottom-3 left-3.5 right-3.5 text-white">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-semibold">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#111110]/80 via-[#111110]/25 to-transparent" />
+                <div className="absolute bottom-3 left-3.5 right-3.5">
+                  <span className="inline-flex items-center rounded-md border border-white/15 bg-[#111110]/55 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#D4A962]">
                     Chào mừng thành viên mới
                   </span>
                 </div>
@@ -165,12 +165,12 @@ export function OnboardingModal({
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-start gap-3 rounded-2xl border border-border bg-muted/35 p-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300">
-                    <Users className="size-5" />
+                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                    <Users className="size-4" />
                   </span>
                   <div className="space-y-0.5">
-                    <p className="text-sm font-bold text-foreground">
+                    <p className="text-sm font-semibold text-foreground">
                       1. Tạo quỹ hoặc vào bằng link mời Zalo
                     </p>
                     <p className="text-xs text-muted-foreground leading-relaxed">
@@ -179,12 +179,12 @@ export function OnboardingModal({
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 rounded-2xl border border-border bg-muted/35 p-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300">
-                    <QrCode className="size-5" />
+                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-accent-gold">
+                    <QrCode className="size-4" />
                   </span>
                   <div className="space-y-0.5">
-                    <p className="text-sm font-bold text-foreground">
+                    <p className="text-sm font-semibold text-foreground">
                       2. Quét mã VietQR &amp; gửi ảnh biên lai
                     </p>
                     <p className="text-xs text-muted-foreground leading-relaxed">
@@ -194,12 +194,12 @@ export function OnboardingModal({
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 rounded-2xl border border-border bg-muted/35 p-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300">
-                    <CheckCircle2 className="size-5" />
+                <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                    <CheckCircle2 className="size-4" />
                   </span>
                   <div className="space-y-0.5">
-                    <p className="text-sm font-bold text-foreground">
+                    <p className="text-sm font-semibold text-foreground">
                       3. Thủ quỹ xác nhận là tự cập nhật
                     </p>
                     <p className="text-xs text-muted-foreground leading-relaxed">
@@ -230,15 +230,15 @@ export function OnboardingModal({
               </div>
 
               <div className="space-y-2.5">
-                <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/45 p-3.5 flex items-center gap-3">
-                  <Wallet className="size-5 text-emerald-700 dark:text-emerald-300 shrink-0" />
-                  <p className="text-xs sm:text-sm text-emerald-950 dark:text-emerald-100 font-medium">
+                <div className="rounded-xl border border-border border-l-2 border-l-accent-gold bg-muted/40 p-3.5 flex items-center gap-3">
+                  <Wallet className="size-5 text-primary shrink-0" />
+                  <p className="text-xs sm:text-sm text-foreground font-medium">
                     Lương tháng, chi phí cố định và chi tiêu vặt không bao giờ
                     chia sẻ sang quỹ gia đình.
                   </p>
                 </div>
-                <div className="rounded-2xl border border-border bg-muted/35 p-3.5 flex items-center gap-3">
-                  <ShieldCheck className="size-5 text-primary shrink-0" />
+                <div className="rounded-xl border border-border bg-muted/40 p-3.5 flex items-center gap-3">
+                  <ShieldCheck className="size-5 text-accent-gold shrink-0" />
                   <p className="text-xs sm:text-sm text-muted-foreground">
                     Bạn có thể bấm biểu tượng <strong className="text-foreground">Con mắt</strong> trên
                     thanh trên cùng để ẩn nhanh số tiền khi mở ở nơi đông người.
@@ -267,7 +267,7 @@ export function OnboardingModal({
               <InstallInstructionsBlock pwa={pwa} onInstalled={handleFinish} />
 
               {canOfferPush && !pwa.isInAppBrowser && (
-                <div className="rounded-2xl border border-emerald-200/90 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/40 p-3.5 space-y-2.5">
+                <div className="rounded-xl border border-border border-l-2 border-l-accent-gold bg-muted/45 p-3.5 space-y-2.5">
                   <div className="flex items-start gap-2.5">
                     <BellRing className="size-4 text-primary shrink-0 mt-0.5" />
                     <p className="text-xs text-foreground leading-relaxed">

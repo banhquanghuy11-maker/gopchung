@@ -141,57 +141,136 @@ export function SimpleBudgetView({
   };
 
   const hasBudgetSetup = initialIncome > 0;
-  const heroTone = !hasBudgetSetup
+  const spentRatio = !hasBudgetSetup
+    ? 0
+    : budgetResult.disposableMonthly <= 0
+      ? budgetResult.status === "OVER_BUDGET"
+        ? 100
+        : 0
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round((spentThisMonth / budgetResult.disposableMonthly) * 100)
+          )
+        );
+
+  const heroStatus = !hasBudgetSetup
     ? {
-        card: "ring-border bg-card",
-        text: "text-foreground",
+        numberColor: "text-foreground",
+        barColor: "bg-primary",
+        dotColor: "bg-muted-foreground",
+        badgeText: "Chưa thiết lập",
+        badgeColor: "text-muted-foreground",
       }
     : budgetResult.status === "SAFE"
       ? {
-          card: "ring-emerald-300 dark:ring-emerald-800 bg-gradient-to-br from-emerald-50 via-card to-card dark:from-emerald-950/50 dark:via-slate-900 dark:to-slate-900",
-          text: "text-emerald-700 dark:text-emerald-400",
+          numberColor: "text-primary",
+          barColor: "bg-primary",
+          dotColor: "bg-primary",
+          badgeText: "Trong hạn mức",
+          badgeColor: "text-primary",
         }
       : budgetResult.status === "WARNING"
         ? {
-            card: "ring-amber-300 dark:ring-amber-800 bg-gradient-to-br from-amber-50 via-card to-card dark:from-amber-950/50 dark:via-slate-900 dark:to-slate-900",
-            text: "text-amber-700 dark:text-amber-400",
+            numberColor: "text-[#9A702D] dark:text-accent-gold",
+            barColor: "bg-accent-gold",
+            dotColor: "bg-accent-gold",
+            badgeText: "Sát hạn mức",
+            badgeColor: "text-[#8A6325] dark:text-accent-gold",
           }
         : {
-            card: "ring-rose-300 dark:ring-rose-800 bg-gradient-to-br from-rose-50 via-card to-card dark:from-rose-950/50 dark:via-slate-900 dark:to-slate-900",
-            text: "text-rose-700 dark:text-rose-400",
+            numberColor: "text-destructive",
+            barColor: "bg-destructive",
+            dotColor: "bg-destructive",
+            badgeText: "Vượt hạn mức",
+            badgeColor: "text-destructive",
           };
 
   return (
-    <div className="space-y-5">
-      {/* Thẻ nổi bật nhất: Hôm nay bạn được tiêu */}
-      <Card className={cn("rounded-2xl border-0 ring-1 shadow-sm", heroTone.card)}>
-        <CardContent className="p-5 sm:p-6 text-center space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            <Lock className="size-3" />
-            Chỉ mình bạn thấy thông tin này
+    <div className="space-y-6">
+      {/* Thẻ Hạn mức hôm nay còn lại kiểu sổ biên tập cao cấp */}
+      <Card className="relative overflow-hidden rounded-2xl border border-border bg-card p-0 gap-0">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute inset-x-0 top-0 h-[2px]",
+            heroStatus.barColor
+          )}
+        />
+        <CardContent className="p-5 sm:p-7 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              <Lock className="size-3 text-accent-gold shrink-0" />
+              Chỉ mình bạn thấy
+            </span>
+
+            {hasBudgetSetup && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]",
+                  heroStatus.badgeColor
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn("size-1.5 rounded-full", heroStatus.dotColor)}
+                />
+                {heroStatus.badgeText}
+              </span>
+            )}
           </div>
 
-          <p className="text-sm sm:text-base font-semibold text-muted-foreground pt-1">
-            Hôm nay bạn được tiêu:
-          </p>
-          <p
-            className={cn(
-              "text-3xl sm:text-5xl font-bold tracking-tight tabular-nums break-words",
-              heroTone.text
-            )}
-          >
-            {hasBudgetSetup ? <Money amount={budgetResult.dailySafeLimit} /> : "—"}
-          </p>
-          <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-            {hasBudgetSetup ? (
-              <>
-                Còn <Money amount={budgetResult.remainingForMonth} /> cho{" "}
-                {budgetResult.remainingDays} ngày nữa trong tháng
-              </>
-            ) : (
-              "Nhập thu nhập tháng bên dưới để tính ngay."
-            )}
-          </p>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-muted-foreground">
+              Hạn mức hôm nay còn lại
+            </p>
+            <p
+              className={cn(
+                "font-display text-4xl sm:text-5xl font-semibold tracking-[-0.02em] tabular-nums leading-none break-words",
+                heroStatus.numberColor
+              )}
+            >
+              {hasBudgetSetup ? (
+                <Money amount={budgetResult.dailySafeLimit} />
+              ) : (
+                "—"
+              )}
+            </p>
+          </div>
+
+          <div className="space-y-2.5 pt-1">
+            <div className="h-[4px] w-full rounded-full bg-muted overflow-hidden">
+              <div
+                className={cn(
+                  "h-full rounded-full transition-all duration-500",
+                  heroStatus.barColor
+                )}
+                style={{
+                  width: `${hasBudgetSetup ? Math.max(spentRatio, budgetResult.status === "OVER_BUDGET" ? 100 : 0) : 0}%`,
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs sm:text-sm text-muted-foreground tabular-nums">
+              {hasBudgetSetup ? (
+                <>
+                  <span>
+                    Còn{" "}
+                    <strong className="font-semibold text-foreground">
+                      <Money amount={budgetResult.remainingForMonth} />
+                    </strong>{" "}
+                    cho {budgetResult.remainingDays} ngày nữa
+                  </span>
+                  <span>Đã dùng {spentRatio}% ngân sách tháng</span>
+                </>
+              ) : (
+                <span>
+                  Nhập thu nhập tháng bên dưới để tự động tính hạn mức mỗi ngày.
+                </span>
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -203,17 +282,131 @@ export function SimpleBudgetView({
         hasBudgetSetup={hasBudgetSetup}
       />
 
-      {/* 3 ô đơn giản cho tháng hiện tại */}
-      <Card className="rounded-2xl shadow-sm">
-        <CardContent className="p-5 space-y-4">
-          <h2 className="text-base font-bold text-foreground">
-            Thu chi cố định tháng {monthYear}
-          </h2>
+      {/* Ghi nhanh khoản chi + Sổ sao kê chi tiêu trong tháng */}
+      <Card className="rounded-2xl p-0 gap-0 overflow-hidden">
+        <CardContent className="p-5 sm:p-6 space-y-5">
+          <div className="space-y-3.5">
+            <div className="space-y-0.5">
+              <h2 className="font-display text-lg sm:text-xl font-semibold text-foreground">
+                Ghi nhanh khoản chi hôm nay
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Chạm số tiền nhanh bên dưới và ghi trong 1 chạm.
+              </p>
+            </div>
 
-          <form onSubmit={handleSaveBudget} className="space-y-3.5">
+            {expError && (
+              <p className="text-xs text-destructive font-medium">{expError}</p>
+            )}
+
+            <form onSubmit={handleAddExpense} className="space-y-3">
+              <MoneyInput
+                aria-label="Số tiền tiêu"
+                value={expAmount}
+                onChange={setExpAmount}
+                placeholder="35.000"
+                preset="expense"
+                showCompactHint={false}
+                className="h-12 text-lg font-semibold"
+              />
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <Input
+                  aria-label="Ghi chú khoản tiêu"
+                  placeholder="Ví dụ: Cơm trưa 35k, đổ xăng..."
+                  value={expNote}
+                  onChange={(e) => setExpNote(e.target.value)}
+                  className="h-12 sm:h-11 text-sm flex-1"
+                />
+                <Button
+                  type="submit"
+                  disabled={addingExp || expAmount < 1000}
+                  className="w-full sm:w-auto h-12 sm:h-11 px-6 text-sm font-semibold rounded-xl shrink-0"
+                >
+                  {addingExp ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Plus className="size-4" />
+                      Ghi khoản chi
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </CardContent>
+
+        <div className="border-t border-border bg-muted/35 px-5 sm:px-6 py-3 flex items-center justify-between text-xs sm:text-sm">
+          <span className="font-semibold uppercase tracking-[0.08em] text-[11px] text-muted-foreground">
+            Chi tiêu trong tháng ({expenses.length})
+          </span>
+          <span className="font-display text-base font-semibold text-foreground tabular-nums">
+            <Money amount={spentThisMonth} />
+          </span>
+        </div>
+
+        {expenses.length === 0 ? (
+          <p className="py-10 px-5 text-center text-sm text-muted-foreground">
+            Chưa có khoản chi nào trong tháng này.
+          </p>
+        ) : (
+          <div className="divide-y divide-border/70">
+            {expenses.map((item) => (
+              <div
+                key={item.id}
+                className="px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium text-foreground truncate">
+                    {item.note || "Khoản chi tiêu"}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-muted-foreground tabular-nums">
+                    {formatDateVN(String(item.spent_at).slice(0, 10))}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-sm sm:text-base font-semibold text-destructive tabular-nums">
+                    <Money amount={Number(item.amount)} prefix="-" />
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Xóa khoản chi"
+                    disabled={deletingId === item.id}
+                    onClick={() => handleDelete(item.id)}
+                    className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                  >
+                    {deletingId === item.id ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="size-3.5" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Thu chi cố định tháng hiện tại */}
+      <Card className="rounded-2xl">
+        <CardContent className="p-5 sm:p-6 space-y-4">
+          <div className="space-y-0.5">
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              Thu chi cố định tháng {monthYear}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Dữ liệu cá nhân được bảo vệ riêng tư tuyệt đối, không chia sẻ với
+              quỹ chung.
+            </p>
+          </div>
+
+          <form onSubmit={handleSaveBudget} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div className="space-y-1.5">
-                <Label htmlFor="b-income" className="text-sm font-semibold">
+                <Label htmlFor="b-income" className="text-xs sm:text-sm font-semibold">
                   Thu nhập tháng này
                 </Label>
                 <MoneyInput
@@ -223,12 +416,12 @@ export function SimpleBudgetView({
                   placeholder="15.000.000"
                   preset="fund"
                   showCompactHint={false}
-                  className="h-11 text-base font-bold"
+                  className="h-11 text-base font-semibold"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="b-fixed" className="text-sm font-semibold">
+                <Label htmlFor="b-fixed" className="text-xs sm:text-sm font-semibold">
                   Chi phí cố định (trọ, điện nước...)
                 </Label>
                 <MoneyInput
@@ -238,22 +431,22 @@ export function SimpleBudgetView({
                   placeholder="5.000.000"
                   preset="fund"
                   showCompactHint={false}
-                  className="h-11 text-base font-bold"
+                  className="h-11 text-base font-semibold"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm font-semibold">
+                <Label className="text-xs sm:text-sm font-semibold">
                   Tiền góp quỹ tháng này
                 </Label>
-                <div className="h-11 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 flex items-center justify-between tabular-nums">
-                  <span className="text-base font-bold text-primary">
+                <div className="h-11 rounded-xl border border-dashed border-accent-gold/55 bg-muted/45 px-3.5 flex items-center justify-between tabular-nums">
+                  <span className="text-base font-semibold text-primary">
                     <Money amount={goalCommitments} />
                   </span>
                   {firstGoalId && (
                     <Link
                       href={`/goals/${firstGoalId}`}
-                      className="text-xs font-semibold text-primary underline underline-offset-2"
+                      className="text-xs font-semibold text-primary hover:underline underline-offset-2"
                     >
                       Sửa
                     </Link>
@@ -286,7 +479,7 @@ export function SimpleBudgetView({
               <Button
                 type="submit"
                 disabled={saving}
-                className="w-full sm:w-auto h-11 px-6 text-sm font-bold rounded-xl"
+                className="w-full sm:w-auto h-11 px-6 text-sm font-semibold rounded-xl"
               >
                 {saving ? (
                   <>
@@ -296,120 +489,12 @@ export function SimpleBudgetView({
                 ) : (
                   <>
                     <Save className="size-4" />
-                    Lưu
+                    Lưu kế hoạch tháng
                   </>
                 )}
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
-
-      {/* Ghi nhanh khoản tiêu hôm nay + Danh sách đã tiêu trong tháng */}
-      <Card className="rounded-2xl shadow-sm">
-        <CardContent className="p-5 space-y-5">
-          <div className="space-y-3">
-            <h2 className="text-base font-bold text-foreground">
-              Ghi nhanh khoản tiêu hôm nay
-            </h2>
-
-            {expError && (
-              <p className="text-xs text-destructive font-medium">{expError}</p>
-            )}
-
-            <form
-              onSubmit={handleAddExpense}
-              className="space-y-3"
-            >
-              <MoneyInput
-                aria-label="Số tiền tiêu"
-                value={expAmount}
-                onChange={setExpAmount}
-                placeholder="35.000"
-                preset="expense"
-                showCompactHint={false}
-                className="h-11 text-base font-bold"
-              />
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <Input
-                  aria-label="Ghi chú khoản tiêu"
-                  placeholder="Ví dụ: Cơm trưa 35k, đổ xăng..."
-                  value={expNote}
-                  onChange={(e) => setExpNote(e.target.value)}
-                  className="h-11 text-sm flex-1"
-                />
-                <Button
-                  type="submit"
-                  disabled={addingExp || expAmount < 1000}
-                  className="w-full sm:w-auto h-11 px-6 text-sm font-bold rounded-xl shrink-0"
-                >
-                  {addingExp ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Plus className="size-4" />
-                      Ghi
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
-          </div>
-
-          <div className="space-y-2.5 pt-2 border-t border-border/70">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-bold text-foreground">
-                Đã tiêu trong tháng ({expenses.length})
-              </span>
-              <span className="font-bold text-foreground tabular-nums">
-                <Money amount={spentThisMonth} />
-              </span>
-            </div>
-
-            {expenses.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Chưa có khoản tiêu nào trong tháng này.
-              </p>
-            ) : (
-              <div className="divide-y divide-border/60">
-                {expenses.map((item) => (
-                  <div
-                    key={item.id}
-                    className="py-2.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">
-                        {item.note || "Khoản chi tiêu"}
-                      </p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {formatDateVN(String(item.spent_at).slice(0, 10))}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-bold text-foreground tabular-nums">
-                        <Money amount={Number(item.amount)} prefix="−" />
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Xóa khoản chi"
-                        disabled={deletingId === item.id}
-                        onClick={() => handleDelete(item.id)}
-                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      >
-                        {deletingId === item.id ? (
-                          <Loader2 className="size-3.5 animate-spin" />
-                        ) : (
-                          <Trash2 className="size-3.5" />
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </CardContent>
       </Card>
     </div>

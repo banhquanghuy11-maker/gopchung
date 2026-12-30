@@ -55,13 +55,13 @@ export function ForgotPasswordForm() {
 
   if (sent) {
     return (
-      <Card className="rounded-2xl shadow-sm border-primary/25">
+      <Card className="rounded-2xl border-primary/30">
         <CardContent className="p-6 text-center space-y-4">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-border bg-muted text-primary">
             <CheckCircle2 className="size-6" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-lg font-bold text-foreground">
+            <h2 className="font-display text-xl font-semibold text-foreground">
               Đã gửi hướng dẫn đặt lại mật khẩu
             </h2>
             <p className="text-sm text-muted-foreground leading-relaxed">
@@ -73,7 +73,7 @@ export function ForgotPasswordForm() {
             href="/login"
             className={cn(
               buttonVariants({ variant: "default" }),
-              "w-full h-10 font-semibold"
+              "w-full h-11 font-semibold rounded-xl"
             )}
           >
             Quay về Đăng nhập
@@ -84,7 +84,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <Card className="rounded-2xl shadow-sm">
+    <Card className="rounded-2xl">
       <CardContent className="p-5 sm:p-6 space-y-5">
         {errorMessage && (
           <div
@@ -116,7 +116,7 @@ export function ForgotPasswordForm() {
           <Button
             type="submit"
             disabled={loading}
-            className="w-full h-10 font-semibold"
+            className="w-full h-11 font-semibold rounded-xl"
           >
             {loading ? (
               <>
