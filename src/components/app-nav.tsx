@@ -10,6 +10,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { NotificationBell } from "@/components/NotificationBell";
 import { PrivacyToggleButton } from "@/components/PrivacyProvider";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
+import { HelpMenuButton } from "@/components/HelpMenuButton";
 import { cn } from "@/lib/utils";
 
 interface AppNavProps {
@@ -80,16 +81,17 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <PrivacyToggleButton />
-            <ThemeToggleButton />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <HelpMenuButton />
+            <PrivacyToggleButton className="size-8 sm:size-9" />
+            <ThemeToggleButton className="size-8 sm:size-9" />
             <NotificationBell userId={userId} />
 
             <Link
               href="/profile"
               title="Tài khoản của tôi"
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border p-1 sm:pr-3 text-sm font-semibold transition-colors",
+                "inline-flex items-center gap-2 rounded-full border p-0.5 sm:p-1 sm:pr-3 text-sm font-semibold transition-colors",
                 isProfileActive
                   ? "border-primary/40 bg-primary/10 text-primary"
                   : "border-border bg-card text-foreground hover:bg-muted/70"
@@ -112,7 +114,7 @@ export function AppNav({ userId, displayName, avatarUrl }: AppNavProps) {
                 variant="outline"
                 size="sm"
                 aria-label="Đăng xuất"
-                className="h-9 bg-card text-sm font-medium px-2.5 sm:px-3"
+                className="h-8 sm:h-9 bg-card text-sm font-medium px-2 sm:px-3"
               >
                 <LogOut className="size-4" />
                 <span className="hidden sm:inline">Đăng xuất</span>

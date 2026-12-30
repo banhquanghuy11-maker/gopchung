@@ -177,7 +177,7 @@ export function NotificationBell({ userId }: NotificationBellProps) {
         }
         aria-expanded={open}
         className={cn(
-          "relative inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted/80",
+          "relative inline-flex size-8 sm:size-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted/80",
           open && "border-primary/40 bg-primary/10 text-primary"
         )}
       >

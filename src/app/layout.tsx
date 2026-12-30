@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/toast-provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { PrivacyProvider } from "@/components/PrivacyProvider";
+import { GuideProvider } from "@/components/GuideProvider";
 import "./globals.css";
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('conest-theme');var isDark=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(isDark){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();`;
@@ -104,7 +105,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans overflow-x-hidden transition-colors duration-200">
         <ThemeProvider>
           <PrivacyProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              <GuideProvider>{children}</GuideProvider>
+            </ToastProvider>
           </PrivacyProvider>
         </ThemeProvider>
       </body>

@@ -6,14 +6,17 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   Camera,
   CheckCircle2,
+  ChevronRight,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   Lock,
   Save,
+  Smartphone,
   Trash2,
   UserCircle2,
 } from "lucide-react";
@@ -25,6 +28,7 @@ import {
 import { BadgeList } from "@/components/badge-list";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Money } from "@/components/PrivacyProvider";
+import { useGuide } from "@/components/GuideProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -104,6 +108,7 @@ export function ProfileWorkspace({
 }: ProfileWorkspaceProps) {
   const router = useRouter();
   const toast = useToast();
+  const { openOnboarding, openInstallGuide } = useGuide();
 
   // Avatar upload state
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(
@@ -744,6 +749,43 @@ export function ProfileWorkspace({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Trợ giúp & Cài đặt ứng dụng */}
+      <Card className="rounded-2xl shadow-sm bg-white dark:bg-slate-900 dark:border-slate-800 overflow-hidden">
+        <CardContent className="p-0 divide-y divide-border/70">
+          <button
+            type="button"
+            onClick={openOnboarding}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <BookOpen className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Xem lại hướng dẫn sử dụng
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={openInstallGuide}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-muted/60 transition-colors"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Smartphone className="size-4" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">
+                Hướng dẫn cài app lên điện thoại
+              </span>
+            </span>
+            <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+          </button>
+        </CardContent>
+      </Card>
 
       {/* Ghi chú bảo mật tinh tế */}
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground px-2 pt-1">

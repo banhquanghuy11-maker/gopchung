@@ -1,0 +1,76 @@
+"use client";
+
+import { Download, Smartphone, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { PwaInstallState } from "@/hooks/usePwaInstall";
+
+interface InstallAppBannerProps {
+  pwa: PwaInstallState;
+  onOpenInstallGuide: () => void;
+}
+
+export function InstallAppBanner({
+  pwa,
+  onOpenInstallGuide,
+}: InstallAppBannerProps) {
+  const handlePrimaryClick = async () => {
+    if (pwa.canPromptInstall) {
+      const outcome = await pwa.triggerNativeInstall();
+      if (outcome !== "unavailable") {
+        return;
+      }
+    }
+    onOpenInstallGuide();
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label="Nhắc cài đặt ứng dụng CoNest"
+      className="fixed bottom-[72px] md:bottom-4 inset-x-3 md:left-auto md:right-4 md:max-w-sm z-40"
+    >
+      <div className="rounded-2xl border border-primary/25 dark:border-emerald-800/80 bg-card/95 backdrop-blur-md shadow-xl p-3 flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
+          <Smartphone className="size-5" />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="text-xs sm:text-sm font-bold text-foreground truncate">
+            Cài CoNest lên màn hình chính
+          </p>
+          <p className="text-[11px] text-muted-foreground truncate">
+            {pwa.isInAppBrowser
+              ? "Mở bằng Safari / Chrome để cài app"
+              : "Mở nhanh 1 chạm như app thật"}
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          onClick={handlePrimaryClick}
+          className="h-8 rounded-xl px-3 text-xs font-bold shrink-0"
+        >
+          {pwa.canPromptInstall ? (
+            <>
+              <Download className="size-3.5" />
+              Cài ngay
+            </>
+          ) : (
+            "Xem cách cài"
+          )}
+        </Button>
+
+        <button
+          type="button"
+          onClick={pwa.dismissInstallFor3Days}
+          aria-label="Ẩn thông báo cài app trong 3 ngày"
+          title="Để sau (3 ngày)"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
